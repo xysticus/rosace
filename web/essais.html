@@ -289,6 +289,24 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   verifie('graphe : supprimer le choix (sauf la sortie)',
     choisies.length >= 8 && choisies.filter(k => k !== G2.sortie).every(k => !G2.noeuds[k]) && !!G2.noeuds[G2.sortie]);
 
+  // copier, coller (aussi dans un autre tableau)
+  const mc = structuredClone(EXEMPLES_NOEUDS.fleurNoeuds), Gc = mc.graphe;
+  en.affiche(mc);
+  const tPet = Object.keys(Gc.noeuds).find(k => Gc.noeuds[k].type === 'tour' && Gc.noeuds[k].reglages.forme === 'PETALE');
+  const trPet = Gc.liens.find(l => l.de === tPet).vers;
+  en.selectionne(tPet); en.selectionne(trPet, true);
+  en.copie();
+  const nbC = Object.keys(Gc.noeuds).length, nbL = Gc.liens.length;
+  en.colle();
+  verifie('graphe : coller deux boîtes et leur lien', Object.keys(Gc.noeuds).length === nbC + 2 && Gc.liens.length === nbL + 1 && en.choix.size === 2);
+  const md = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds);
+  en.affiche(md);
+  const nbD = Object.keys(md.graphe.noeuds).length;
+  en.colle();
+  verifie('graphe : coller dans un autre tableau', Object.keys(md.graphe.noeuds).length === nbD + 2);
+  en.selectionne(md.graphe.sortie); en.copie();
+  verifie('graphe : la boîte de sortie ne se copie pas', /rien à copier/.test(zone.querySelector('.erreur-noeuds').textContent));
+
   // entrées de groupe : dans le groupe « sommets », une entrée qui règle l'échelle des petites tours
   const mfe = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds), Gf = mfe.graphe;
   en.affiche(mfe);

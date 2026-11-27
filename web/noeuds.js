@@ -4,7 +4,7 @@
 //
 // Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
 
-import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite, parametresDuGroupe } from './graphe.js';
+import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite, parametresDuGroupe, nouvelId } from './graphe.js';
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
@@ -144,6 +144,8 @@ export class EditeurNoeuds {
       el('button', { type: 'button', title: 'Tout voir', onclick: () => { this.cadre(); this.appliqueVue(); } }, '⤢'),
       el('button', { type: 'button', title: 'Ranger les boîtes en colonnes, de gauche à droite jusqu\'à la sortie',
         onclick: () => { range(this.G); this.modifie(); this.cadre(); this.appliqueVue(); } }, 'Réorganiser'),
+      el('button', { type: 'button', title: 'Copier les boîtes choisies (Ctrl+C)', onclick: () => this.copie() }, 'Copier'),
+      el('button', { type: 'button', title: 'Coller (Ctrl+V), aussi dans un autre tableau ; Ctrl+D : dupliquer', onclick: () => this.colle() }, 'Coller'),
       el('button', { type: 'button', title: 'Mettre les boîtes choisies dans un groupe (Ctrl+G)', onclick: () => this.grouper() }, 'Grouper'),
       el('button', { type: 'button', title: 'Remettre les boîtes du groupe choisi dans le graphe (Ctrl+Alt+G)', onclick: () => this.degrouper() }, 'Dégrouper'),
       this.fil);
@@ -180,6 +182,9 @@ export class EditeurNoeuds {
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !saisie) { e.preventDefault(); this.retablit(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && !saisie && this.choix.size) { e.preventDefault(); this.supprimeChoix(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g' && !saisie) { e.preventDefault(); e.altKey ? this.degrouper() : this.grouper(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !saisie && this.choix.size) { e.preventDefault(); this.copie(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && !saisie) { e.preventDefault(); this.colle(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && !saisie && this.choix.size) { e.preventDefault(); this.copie(false); this.colle(); }
     });
   }
 
@@ -467,6 +472,41 @@ export class EditeurNoeuds {
     };
     this.zone.addEventListener('pointermove', suit);
     this.zone.addEventListener('pointerup', fin);
+  }
+
+  // --- copier, coller ------------------------------------------------------------------------------------------------------
+
+  // Copier les boîtes choisies et les liens entre elles (pas les boîtes de sortie : il n'y en a qu'une par graphe). Le
+  // presse-papiers est gardé dans le navigateur : on peut coller dans un autre tableau.
+  copie(annonce = true) {
+    const G = this.G;
+    const ids = [...this.choix].filter(k => G.noeuds[k] && BOITES[G.noeuds[k].type].sortie !== null);
+    if (!ids.length) { this.signale(null, 'rien à copier : choisir des boîtes (les boîtes de sortie ne se copient pas)'); return; }
+    const S = new Set(ids);
+    this.pressePapier = structuredClone({ noeuds: Object.fromEntries(ids.map(k => [k, G.noeuds[k]])), liens: G.liens.filter(l => S.has(l.de) && S.has(l.vers)) });
+    try { localStorage.setItem('rosace.pressePapier', JSON.stringify(this.pressePapier)); } catch { /* sans stockage : dans cette page seulement */ }
+    if (annonce) this.signale(null, `${ids.length} boîte${ids.length > 1 ? 's' : ''} copiée${ids.length > 1 ? 's' : ''}`);
+  }
+
+  colle() {
+    let pp = null;
+    try { pp = JSON.parse(localStorage.getItem('rosace.pressePapier')); } catch { /* rien */ }
+    pp ??= this.pressePapier;
+    if (!pp?.noeuds || !Object.keys(pp.noeuds).length) { this.signale(null, 'le presse-papiers est vide'); return; }
+    const G = this.G, nouveaux = {};
+    for (const [id, n] of Object.entries(pp.noeuds)) {
+      const k = nouvelId(G);
+      nouveaux[id] = k;
+      G.noeuds[k] = { ...structuredClone(n), x: n.x + 40, y: n.y + 40 };
+    }
+    for (const k of Object.values(nouveaux)) { // une Suite collée sans sa Récursion garde la sienne si elle est ici
+      const n = G.noeuds[k];
+      if (n.type === 'suite') n.reglages.recursion = nouveaux[n.reglages.recursion] ?? (G.noeuds[n.reglages.recursion]?.type === 'recursion' ? n.reglages.recursion : null);
+    }
+    G.liens.push(...pp.liens.map(l => ({ ...l, de: nouveaux[l.de], vers: nouveaux[l.vers] })));
+    this.choix = new Set(Object.values(nouveaux));
+    this.selection = [...this.choix].pop();
+    this.modifie();
   }
 
   supprimeChoix() {
