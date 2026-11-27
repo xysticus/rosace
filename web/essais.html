@@ -348,6 +348,18 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
     && [...groupeListe.querySelectorAll('label.champ span')].some(e => e.textContent === 'petite'));
   zone.classList.remove('cache');
 
+  // la boîte Chemin : coller un chemin SVG dans le panneau
+  const mch = structuredClone(EXEMPLES_NOEUDS.cheminsNoeuds), Gch = mch.graphe;
+  en.affiche(mch);
+  const idCh = Object.keys(Gch.noeuds).find(k => Gch.noeuds[k].type === 'chemin');
+  en.selectionne(idCh);
+  const zoneSvg = panneau.querySelector('textarea.svg-chemin');
+  zoneSvg.value = 'M 0 0 L 100 0 L 50 80 Z'; zoneSvg.dispatchEvent(new Event('change'));
+  verifie('chemin : coller un SVG', Gch.noeuds[idCh].reglages.svg === 'M 0 0 L 100 0 L 50 80 Z');
+  let rch; try { rch = developpePourImage(compileTableau(mch), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
+  verifie('chemin : le tableau se développe', rch && rch.nTours > 10);
+  verifie('chemin : aperçu de la boîte', /aperçu : \d+ tours/.test(panneau.querySelector('.cadre-apercu .aide')?.textContent ?? ''));
+
   // boîtes fournies : la Rosace d'un tableau converti se règle avec les panneaux des rosaces
   const { enNoeuds } = await import('./conversion.js');
   const mp = enNoeuds(EXEMPLES.pierre);

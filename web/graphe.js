@@ -13,6 +13,7 @@
 // (la graine d'un appel dépend de sa place dans l'arbre, pas du nom des règles) et exactement la même image.
 
 import { placementsLibres, reglesRosaces, reglesFlocon, regleDeTour } from './modele.js';
+import { cheminDepuisSVG, prepareChemin } from './chemins.js';
 
 // --- le catalogue ----------------------------------------------------------------------------------------------------------
 // entrees : { nom: type } ; type 'motif', 'motif*' (plusieurs liens), 'medaillon' ; sortie : type de la sortie (ou null).
@@ -20,6 +21,9 @@ export const BOITES = {
   forme: { titre: 'Forme', famille: 'sources', entrees: {}, sortie: 'motif', reglages: { forme: 'CIRCLE', q: 0.8, alpha: 180 } },
   tour: { titre: 'Tour', famille: 'sources', entrees: {}, sortie: 'motif',
     reglages: { forme: 'TRIANGLE', taille: 1, raison: 0.99, z: 1, h: 0, sat: 0, b: 0.03, a: 0 } },
+  chemin: { titre: 'Chemin', famille: 'sources', entrees: {}, sortie: 'motif',
+    reglages: { svg: 'M 0 -50 C 45 -25 45 25 0 50 C -45 25 -45 -25 0 -50 Z', mode: 'remplir', epaisseur: 0.04, jointure: 'arrondie',
+      extremite: 'arrondie', raison: 0.95, z: 1, h: 0, sat: 0, b: 0.04, a: 0 } },
   transformer: { titre: 'Transformer', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { x: 0, y: 0, r: 0, s: 1, sy: null, z: 0, h: 0, sat: 0, b: 0, a: 0, absolu: false } },
   cercle: { titre: 'Répéter en cercle', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
@@ -144,7 +148,7 @@ export function compileGraphe(G, graine = '') {
   const sortie = G.noeuds[G.sortie];
   if (sortie.type !== 'grille' && sortie.type !== 'libre') throw new ErreurGraphe(G.sortie, 'la sortie doit être une Grille ou une Composition libre');
   const T = sortie.reglages;
-  const ctx = { regles: {}, fond: T.fond, faites: new Map(), compteur: 0 };
+  const ctx = { regles: {}, fond: T.fond, faites: new Map(), compteur: 0, chemins: [] };
   const regles = ctx.regles;
   if (sortie.type === 'grille') {
     regles.START = [{ appels: [{ regle: 'ligne', repete: { n: T.lignes, t: { y: T.pas } } }] }];
@@ -154,7 +158,7 @@ export function compileGraphe(G, graine = '') {
   }
   const idMed = arrivees(G, G.sortie).medaillon[0].de;
   regles.medaillon = versionsMedaillon(G, idMed, ctx);
-  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, format: T.format ?? 1, regles };
+  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, format: T.format ?? 1, regles, chemins: ctx.chemins };
 }
 
 // Le médaillon : une version par couleur de la palette (ou la couleur), qui applique rotation, échelle et couleur à son motif.
@@ -222,7 +226,7 @@ function appelsDe(G, id, ctx, version) {
   switch (n.type) {
     case 'forme':
       return [{ forme: R.forme, t: {}, ...(R.forme === 'ANNEAU' || R.forme === 'ARC' ? { q: v('q'), alpha: { fois: [Math.PI / 180, v('alpha')] } } : {}) }];
-    case 'tour': case 'rosace': case 'flocon':
+    case 'tour': case 'rosace': case 'flocon': case 'chemin':
       return [{ regle: regleDe(G, id, ctx) }];
     case 'recursion': case 'hasard':
       return [transmet({ regle: regleDe(G, id, ctx) }, ctx)];
@@ -322,6 +326,17 @@ function regleDe(G, id, ctx) {
     case 'tour':
       ctx.regles[nom] = regleDeTour(R, nom);
       break;
+    case 'chemin': { // un chemin SVG, rempli ou tracé, et son relief (comme une tour : raison, couche, dérive)
+      let operations;
+      try { operations = cheminDepuisSVG(R.svg ?? ''); } catch (e) { throw new ErreurGraphe(id, e.message); }
+      if (!operations.length) throw new ErreurGraphe(id, 'chemin vide');
+      const rang = ctx.chemins.push(prepareChemin({ operations, mode: R.mode, epaisseur: R.epaisseur, jointure: R.jointure, extremite: R.extremite })) - 1;
+      const forme = { forme: 'CHEMIN', chemin: rang, q: (R.epaisseur ?? 0.04) / 2, t: {} };
+      ctx.regles[nom] = R.raison > 0 && R.raison < 1
+        ? [{ appels: [forme, { regle: nom, t: sansZeros({ s: R.raison, z: R.z, h: R.h, sat: R.sat, b: R.b, a: R.a }) }] }]
+        : [{ appels: [forme] }];
+      break;
+    }
     case 'recursion':
       ctx.regles[nom] = versionsDe(G, arrivees(G, id).corps[0].de, ctx);
       break;

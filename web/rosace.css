@@ -171,3 +171,4 @@ svg.liens { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overfl
 .rectangle-choix { position: absolute; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); z-index: 4; pointer-events: none; }
 .groupe-liste .panneau { margin-left: 0; margin-right: 0; }
 .resume-reglages { display: block; font-weight: normal; color: var(--discret); font-size: 0.85em; margin-left: 1.2em; }
+.svg-chemin { width: 100%; font: 12px/1.4 ui-monospace, monospace; resize: vertical; }

@@ -312,3 +312,10 @@ export function cheminDepuisSVG(d, { recadre = true } = {}) {
     return r;
   });
 }
+
+// Ce que le moteur et le rendu ont besoin de savoir d'un chemin, préparé une fois : sa définition, sa boîte, son centre de
+// gravité, sa demi-épaisseur et son mode.
+export function prepareChemin(def) {
+  const g = geometrieChemin(def, { tolerance: 0.005 });
+  return { def, boite: g.boite, centre: g.centre, demi: (def.epaisseur ?? 0.05) / 2, trait: def.mode === 'tracer' };
+}

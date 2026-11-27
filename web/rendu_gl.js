@@ -10,6 +10,7 @@
 // presque transparente cacherait celles de z inférieur dessinées après elle) : on trie alors toutes les instances.
 
 import { TAILLE_TOUR, FORMES, ANNULAIRES } from './moteur.js';
+import { geometrieChemin } from './chemins.js';
 
 const LARGEUR_TEX = 2048; // texels par ligne
 const TEXELS_TOUR = TAILLE_TOUR / 4;
@@ -57,6 +58,8 @@ uniform vec4 uVue;      // centre (x, y), échelle vers l'espace de découpe (x,
 uniform vec2 uZ;        // zmax, 1 / (zmax - zmin + 1)
 uniform int uForme;
 uniform vec2 uGab[${MAX_GABARIT}];
+uniform sampler2D uChemins; // sommets des chemins : [cx, cy, ox, oy] (ligne médiane, décalage en demi-épaisseurs)
+uniform int uDebut;         // premier sommet du chemin dessiné
 in uvec2 aInst;         // tour, étage
 out vec4 vCouleur;
 
@@ -102,6 +105,12 @@ void main() {
     float ang = a0 + (a1 - a0) * float(seg + ds) / float(${SEGMENTS_ANNEAU});
     p = (ext ? milieu + demi : milieu - demi) * vec2(cos(ang), sin(ang));
     e = 1.0;
+  } else if (uForme == ${FORMES.CHEMIN}) {
+    // chemin : tracé, il s'amincit vers sa ligne médiane ; rempli, il se resserre vers son centre de gravité (relief)
+    int iv = uDebut + gl_VertexID;
+    vec4 v = texelFetch(uChemins, ivec2(iv % ${LARGEUR_TEX}, iv / ${LARGEUR_TEX}), 0);
+    p = t7.x > 0.5 ? v.xy + v.zw * (t6.w * e) : t7.zw + (v.xy - t7.zw) * e;
+    e = 1.0;
   } else {
     p = sommet(gl_VertexID);
   }
@@ -142,7 +151,9 @@ export class RenduGL {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
-    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab', 'uChemins', 'uDebut'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    this.texChemins = gl.createTexture();
+    this.cacheChemins = new Map(); // découpages des chemins, par définition et finesse
     this.tex = gl.createTexture();
     this.vao = gl.createVertexArray();
   }
@@ -166,6 +177,9 @@ export class RenduGL {
     // - transparent : tri explicite par (z, ordre de création), dessin dans cet ordre, sans tampon de profondeur, en plages
     //   successives de même forme (le nuanceur dépend de la forme).
     const T = r.tours, visible = o => !(T[o + 19] <= 0 && T[o + 23] <= 0);
+    // clé de dessin : la forme, ou pour un chemin 100 + son rang (chaque chemin a ses propres sommets)
+    const cle = o => (T[o + 25] === FORMES.CHEMIN ? 100 + T[o + 29] : T[o + 25]);
+    const chemins = this.preparerChemins(r);
     let total = 0, transparent = false;
     for (let t = 0; t < r.nTours; t++) {
       const o = t * TAILLE_TOUR;
@@ -176,11 +190,12 @@ export class RenduGL {
     const inst = new Uint32Array(2 * total), plages = [];
     if (!transparent) {
       let p = 0;
-      for (const f of Object.values(FORMES)) {
+      const cles = [...Object.values(FORMES).filter(f => f !== FORMES.CHEMIN), ...chemins.keys()];
+      for (const f of cles) {
         const debut = p / 2;
         for (let t = 0; t < r.nTours; t++) {
           const o = t * TAILLE_TOUR;
-          if (!visible(o) || T[o + 25] !== f) continue;
+          if (!visible(o) || cle(o) !== f) continue;
           for (let k = 0, n = T[o + 24]; k < n; k++) { inst[p++] = t; inst[p++] = k; }
         }
         if (p / 2 > debut) plages.push({ forme: f, debut, n: p / 2 - debut });
@@ -203,7 +218,7 @@ export class RenduGL {
       cles.sort();
       let formeCourante = -1;
       for (let j = 0; j < total; j++) {
-        const rang = cles[j] % K, t = tourDe[rang], f = T[t * TAILLE_TOUR + 25];
+        const rang = cles[j] % K, t = tourDe[rang], f = cle(t * TAILLE_TOUR);
         inst[2 * j] = t; inst[2 * j + 1] = etageDe[rang];
         if (f !== formeCourante) { plages.push({ forme: f, debut: j, n: 0 }); formeCourante = f; }
         plages[plages.length - 1].n++;
@@ -231,12 +246,22 @@ export class RenduGL {
     const sommets = { [FORMES.TRIANGLE]: 3, [FORMES.SQUARE]: 6, [FORMES.CIRCLE]: 3 * COTES_CERCLE };
     for (const f of ANNULAIRES) sommets[f] = 6 * SEGMENTS_ANNEAU;
     for (const [f, g] of Object.entries(GABARITS)) sommets[f] = g.length / 2;
+    gl.uniform1i(this.u.uChemins, 1);
     for (const { forme, debut, n } of plages) {
-      gl.uniform1i(this.u.uForme, forme);
-      if (GABARITS[forme]) gl.uniform2fv(this.u.uGab, GABARITS[forme]);
+      let nSommets = sommets[forme];
+      if (forme >= 100) { // un chemin
+        const c = chemins.get(forme);
+        gl.uniform1i(this.u.uForme, FORMES.CHEMIN);
+        gl.uniform1i(this.u.uDebut, c.debut);
+        nSommets = c.n;
+      } else {
+        gl.uniform1i(this.u.uForme, forme);
+        if (GABARITS[forme]) gl.uniform2fv(this.u.uGab, GABARITS[forme]);
+      }
+      if (!nSommets) continue;
       for (let d = 0; d < n; d += PAQUET) {
         gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 0, (debut + d) * 8);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, sommets[forme], Math.min(PAQUET, n - d));
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, nSommets, Math.min(PAQUET, n - d));
       }
     }
     // attend la fin du dessin pour le chronométrer
@@ -245,6 +270,44 @@ export class RenduGL {
     return { instances: total, transparent, plages: plages.length, msPrepa: t1 - t0, msGPU: t2 - t1 };
   }
 }
+
+// Les chemins utilisés : découpés en triangles (à une finesse qui dépend de leur plus grande taille à l'écran), rangés dans
+// une texture (unité 1). Renvoie Map(clé de dessin → { debut, n }).
+RenduGL.prototype.preparerChemins = function preparerChemins(r) {
+  const gl = this.gl, T = r.tours, plusGrand = new Map();
+  for (let t = 0; t < r.nTours; t++) {
+    const o = t * TAILLE_TOUR;
+    if (T[o + 25] !== FORMES.CHEMIN) continue;
+    plusGrand.set(T[o + 29], Math.max(plusGrand.get(T[o + 29]) ?? 0, T[o + 26] * r.vue.ppu));
+  }
+  const places = new Map(), morceaux = [];
+  let debut = 0;
+  for (const [rang, px] of [...plusGrand].sort((a, b) => a[0] - b[0])) {
+    const def = r.chemins[rang].def;
+    // finesse : un quart de pixel à la plus grande taille (arrondie à une puissance de deux, pour réutiliser le cache)
+    const tol = 2 ** Math.round(Math.log2(Math.min(0.02, Math.max(1e-4, 0.25 / Math.max(1, px)))));
+    const cleCache = `${tol}|${JSON.stringify(def)}`;
+    if (!this.cacheChemins.has(cleCache)) {
+      if (this.cacheChemins.size > 200) this.cacheChemins.clear();
+      this.cacheChemins.set(cleCache, geometrieChemin(def, { tolerance: tol }));
+    }
+    const g = this.cacheChemins.get(cleCache);
+    places.set(100 + rang, { debut, n: g.nSommets });
+    morceaux.push(g.sommets);
+    debut += g.nSommets;
+  }
+  const lignes = Math.max(1, Math.ceil(debut / LARGEUR_TEX));
+  const donnees = new Float32Array(lignes * LARGEUR_TEX * 4);
+  let p = 0;
+  for (const m of morceaux) { donnees.set(m, p); p += m.length; }
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, this.texChemins);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LARGEUR_TEX, lignes, 0, gl.RGBA, gl.FLOAT, donnees);
+  gl.activeTexture(gl.TEXTURE0);
+  return places;
+};
 
 export function hsbVersRgb({ h, sat, b }) {
   const f = n => { const k = (n + h / 60) % 6; return b - b * sat * Math.max(0, Math.min(k, 4 - k, 1)); };

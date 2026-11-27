@@ -27,7 +27,7 @@ const REGLAGES = {
   lignes: ['lignes', 1, 12], colonnes: ['colonnes', 1, 12], marge: ['marge', 0, 3], format: ['hauteur / largeur', 0.25, 4],
   tailleMin: ['taille mini', 0.1, 3], tailleMax: ['taille maxi', 0.1, 3], largeur: ['largeur', 1, 30], hauteur: ['hauteur', 1, 30],
   ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
-  dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3],
+  dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3], epaisseur: ['épaisseur', 0.002, 0.3],
 };
 const ENTIERS = new Set(['nombre', 'lignes', 'colonnes']);
 // le pas de Grille s'appelle aussi « pas »
@@ -51,7 +51,7 @@ function sousTitreDe(n) {
   const R = n.reglages;
   return {
     tour: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(), forme: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(),
-    calcul: `${R.op}${R.fige ? ', figée' : ''}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
+    calcul: `${R.op}${R.fige ? ', figée' : ''}`, chemin: R.mode === 'tracer' ? 'tracé' : 'rempli', nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
     groupe: `${R.nom} (${Object.keys(R.graphe?.noeuds ?? {}).length} boîtes)`,
     rosace: R.rosace ?? '', flocon: R.branches ? `${R.branches.bras} bras` : '', entreeGroupe: R.nom ?? '',
   }[n.type] ?? '';
@@ -711,6 +711,19 @@ export class EditeurNoeuds {
       } else if (cle === 'forme') {
         const formes = n.type === 'forme' ? Object.keys(FORMES) : Object.keys(FORMES).filter(f => f !== 'ANNEAU' && f !== 'ARC');
         champs.push(o.choix('forme', formes.map(f => [f, NOMS_FORMES[f] ?? (f === 'ANNEAU' ? 'anneau' : f === 'ARC' ? 'arc' : f)]), R, 'forme', { structure: true }));
+      } else if (cle === 'svg') { // le chemin : l'attribut d d'un chemin SVG (dessiné dans Inkscape, par exemple)
+        const zone = el('textarea', { class: 'svg-chemin', rows: 4, spellcheck: 'false' });
+        zone.value = v;
+        zone.addEventListener('change', () => { R.svg = zone.value.trim(); this.modifie(); });
+        champs.push(el('div', { class: 'sous-titre' }, 'chemin SVG (attribut d)'), zone,
+          el('p', { class: 'aide' }, 'Dans Inkscape : Édition › Éditeur XML, choisir le chemin, copier la valeur de « d ». Le chemin est recadré ' +
+            'dans le carré unité.'));
+      } else if (cle === 'mode') {
+        champs.push(o.choix('mode', [['remplir', 'remplir'], ['tracer', 'tracer (trait)']], R, 'mode', { structure: true }));
+      } else if (cle === 'jointure') {
+        champs.push(o.choix('jointures', [['arrondie', 'arrondies'], ['onglet', 'en onglet'], ['biseau', 'en biseau']], R, 'jointure', { structure: true }));
+      } else if (cle === 'extremite') {
+        champs.push(o.choix('extrémités', [['arrondie', 'arrondies'], ['plate', 'plates'], ['carree', 'carrées']], R, 'extremite', { structure: true }));
       } else if (cle === 'op') {
         champs.push(o.choix('opération', OPERATIONS.map(x => [x, x]), R, 'op', { structure: true }));
       } else if (typeof v === 'boolean') {

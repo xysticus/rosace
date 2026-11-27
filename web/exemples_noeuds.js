@@ -82,7 +82,29 @@ function floconsAlignes() {
   return c.graphe;
 }
 
+// --- chemins : des pétales dessinés en SVG (comme dans Inkscape), un filet ondulé tracé, un cœur ------------------------------
+
+function chemins() {
+  const c = constructeur();
+  const petale = c.b('chemin', { svg: 'M 0 0 C 30 -10 60 -40 100 0 C 60 40 30 10 0 0 Z', raison: 0.94, b: 0.06 }, {}, [40, 40]);
+  const pose = c.b('transformer', { x: 0.25, s: 0.45 }, { motif: petale }, [280, 40]);
+  const couronne = c.b('cercle', { nombre: 10, pas: 36 }, { motif: pose }, [520, 40]);
+  // un filet : une vague fermée de 12 bosses, tracée, qui s'amincit vers sa ligne médiane
+  const vague = Array.from({ length: 24 }, (_, i) => {
+    const a = (i * Math.PI) / 12, r = i % 2 ? 46 : 50;
+    return `${i ? 'L' : 'M'} ${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  }).join(' ') + ' Z';
+  const filet = c.b('chemin', { svg: vague, mode: 'tracer', epaisseur: 0.06, jointure: 'arrondie', raison: 0.85, b: 0.1 }, {}, [40, 330]);
+  const tFilet = c.b('transformer', { s: 1.9 }, { motif: filet }, [280, 330]);
+  const coeur = c.b('transformer', { s: 0.22, h: -60, b: 0.2 }, { motif: c.b('tour', { forme: 'CIRCLE', raison: 0.95, b: 0.04 }, {}, [40, 560]) }, [280, 560]);
+  const emp = c.b('empiler', {}, { motifs: [tFilet, couronne, coeur] }, [760, 300]);
+  const med = c.b('medaillon', { rotation: { hasard: [0, 36] }, couleur: { h: { hasard: [20, 60] }, sat: 0.6, b: 0.85, a: 1 } }, { motif: emp }, [960, 300]);
+  c.sortie(c.b('grille', { lignes: 2, colonnes: 2, pas: 2.3, marge: 0.25, fond: { h: 210, sat: 0.45, b: 0.14 } }, { medaillon: med }, [1180, 300]));
+  return c.graphe;
+}
+
 export const EXEMPLES_NOEUDS = {
+  cheminsNoeuds: { nom: 'Chemins (nœuds)', exemple: true, graine: 'chemins', graphe: chemins() },
   fleurNoeuds: { nom: 'Fleur (nœuds)', exemple: true, graine: 'fleur', graphe: fleur() },
   floconsNoeuds: { nom: 'Flocons alignés (nœuds)', exemple: true, graine: '3174', graphe: floconsAlignes() },
 };

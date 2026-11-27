@@ -367,3 +367,25 @@ test('Placer aux sommets : sur un cercle, orientées ou non', () => {
   assert.equal(angles(orientees).size, 5, 'orientées : cinq orientations');
   assert.equal(angles(droites).size, 1, 'non orientées : toutes comme l\'original');
 });
+
+// --- la boîte Chemin -------------------------------------------------------------------------------------------------------
+
+test('boîte Chemin : relief (tour) ou forme seule, rempli ou tracé ; SVG invalide signalé', async () => {
+  const { analyse, FORMES } = await import('../web/moteur.js');
+  const avec = (reglages) => {
+    const g = graphe();
+    const ch = g.b('chemin', reglages);
+    g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: g.b('medaillon', {}, { motif: ch }) });
+    return propre(g);
+  };
+  const gram = compileGraphe(avec({ svg: 'M0 0 L10 0 L10 10 Z', raison: 0.9 }));
+  assert.equal(gram.chemins.length, 1);
+  assert.equal(Object.values(analyse(gram)).filter(t => t.forme === FORMES.CHEMIN).length, 1, 'le chemin à relief est une tour');
+  const r = developpePourImage(gram, { graine: 1, largeur: 300, hauteur: 300 });
+  assert.equal(r.nTours, 1); assert.ok(r.nPrims > 10);
+  const seul = developpePourImage(compileGraphe(avec({ svg: 'M0 0 L10 0 L10 10 Z', raison: 0 })), { graine: 1, largeur: 300, hauteur: 300 });
+  assert.equal(seul.nPrims, 1);
+  const trace = compileGraphe(avec({ svg: 'M0 0 L10 0', mode: 'tracer', epaisseur: 0.1 }));
+  assert.equal(trace.chemins[0].trait, true); assert.equal(trace.chemins[0].demi, 0.05);
+  assert.throws(() => compileGraphe(avec({ svg: 'M0 0 X 3' })), e => e instanceof ErreurGraphe && /commande inconnue/.test(e.message) && e.noeud === 'n0');
+});
