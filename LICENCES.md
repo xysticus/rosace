@@ -13,7 +13,7 @@ Elle couvre `web/` (pages, styles, modules JavaScript, scripts `*.sh`, `favicon.
 Voir [LICENSE-CC-BY-4.0.md](LICENSE-CC-BY-4.0.md). © 2026 xysticus.
 
 Elle couvre les œuvres d'origine (`exemples/cfdg/*.cfdg`, écrites avec [Context Free](https://www.contextfreeart.org/)), leurs rendus
-(`exemples/imgs/`), leurs traductions dans `web/prereglages.js` en tant qu'œuvres, et les textes (`README.md`, les études `etude_*.md`, `CLAUDE.md`, le guide `web/guide.html` et ses captures `web/guide/`).
+(`exemples/imgs/`), leurs traductions dans `web/modele.js` en tant qu'œuvres, et les textes (`README.md`, les études `etude_*.md`, `CLAUDE.md`, le guide `web/guide.html` et ses captures `web/guide/`).
 
 Le principe des « tours » (une forme redessinée en se réduisant, en dégradé) de `TableauFroid.cfdg` et `FloconsAlignes5*.cfdg` vient de
 *Voronoi*, par AK (juillet 2008), œuvre n° 1288 de la galerie Context Free.
