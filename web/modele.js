@@ -32,7 +32,6 @@ export const NOMS_FORMES = { TRIANGLE: 'triangle', CIRCLE: 'disque', SQUARE: 'ca
 
 const regleMotif = nom => `motif:${nom}`;
 const regleTour = nom => `tour:${nom}`;
-const regleRosace = nom => `rosace:${nom}`;
 const sansZeros = t => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== 0 && v !== undefined));
 // opacité absolue → ajustement depuis l'opaque (1) : a - 1
 const ajusteOpacite = a => (typeof a === 'number' ? a - 1 : { plus: [a, -1] });
@@ -49,25 +48,19 @@ const peintFond = F => ({ hx: F.h, satx: F.sat, bx: F.b, ax: 1 });
 export function compile(m, graine = m.graine ?? '') {
   const T = m.tableau, M = m.medaillon;
   const regles = { ...disposition(m, graine), medaillon: versionsMedaillon(m) };
-  const besoins = new Set(); // reliefs (tour × forme) demandés par les rosaces
   if (M.type === 'branches') compileBranches(m, regles);
-  else if (M.type === 'rosace') compileRosaces(m, regles, besoins);
+  else if (M.type === 'rosace') compileRosaces(m, regles);
   else compileCouronnes(m, regles);
-  for (const [nom, t] of Object.entries(m.tours)) {
-    regles[regleTour(nom)] = [{ appels: [
-      { forme: t.forme, t: t.taille === 1 ? {} : { s: t.taille } },
-      { regle: regleTour(nom), t: sansZeros({ s: t.raison, z: t.z, h: t.h, sat: t.sat, b: t.b, a: t.a }) },
-    ] }];
-  }
-  for (const b of besoins) { // un relief = le style d'une tour (raison, couche, dérive) appliqué à une forme choisie ailleurs
-    const [nom, forme] = b.split('|'), t = m.tours[nom];
-    if (!t) continue;
-    regles[`relief:${b}`] = [{ appels: [
-      { forme, t: {} },
-      { regle: `relief:${b}`, t: sansZeros({ s: t.raison, z: t.z, h: t.h, sat: t.sat, b: t.b, a: t.a }) },
-    ] }];
-  }
+  for (const [nom, t] of Object.entries(m.tours)) regles[regleTour(nom)] = regleDeTour(t, regleTour(nom));
   return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles };
+}
+
+// La règle d'une tour : sa forme, puis elle-même réduite (raison), un peu plus haut, la couleur dérivée.
+export function regleDeTour(t, nom, forme = t.forme) {
+  return [{ appels: [
+    { forme, t: t.taille === 1 || t.taille === undefined ? {} : { s: t.taille } },
+    { regle: nom, t: sansZeros({ s: t.raison, z: t.z, h: t.h, sat: t.sat, b: t.b, a: t.a }) },
+  ] }];
 }
 
 // Disposition : grille, ou composition libre (des médaillons de tailles diverses posés au hasard sans se chevaucher, les plus
@@ -162,7 +155,7 @@ function compileBranches(m, regles) {
 }
 
 // Les règles d'un flocon (`${pre}flocon`, `${pre}branche0`…), chaque segment dessiné par la règle `trait`.
-function reglesFlocon(B, pre, trait, regles) {
+export function reglesFlocon(B, pre, trait, regles) {
   // la largeur des bras peut être tirée au sort : une fois par flocon, puis transmise aux branches (W)
   regles[`${pre}flocon`] = [{ vars: { W: B.largeur }, appels: [
     ...(B.coeur > 0 ? [{ regle: trait, repete: { n: 3, t: { r: 60 } }, t: { r: 30, s: [B.coeur, B.coeurLargeur] } }] : []),
@@ -212,11 +205,18 @@ export const FORMES_PETALES = ['PETALE', 'GOUTTE', 'LOSANGE', 'EVENTAIL', 'LANCE
 const Z_COUCHE = 1000;
 const couleurRel = d => (d ? { h: d.h, sat: d.sat, b: d.b, a: d.a } : {});
 
-function compileRosaces(m, regles, besoins) {
-  const F = m.tableau.fond;
-  const relief = (tour, forme) => { besoins.add(`${tour}|${forme}`); return `relief:${tour}|${forme}`; };
-  regles.flocon = [{ appels: [{ regle: regleRosace(m.medaillon.rosace) }] }];
-  for (const [nom, R] of Object.entries(m.rosaces)) {
+function compileRosaces(m, regles) {
+  const entree = reglesRosaces({ rosaces: m.rosaces, tours: m.tours, fond: m.tableau.fond, principale: m.medaillon.rosace }, '', regles);
+  regles.flocon = [{ appels: [{ regle: entree }] }];
+}
+
+// Les règles des rosaces (noms préfixés par `pre`), et des reliefs qu'elles demandent ; renvoie la règle de la rosace principale.
+// Sert au médaillon de type rosace et à la boîte « Rosace » des graphes.
+export function reglesRosaces({ rosaces, tours, fond, principale }, pre, regles) {
+  const F = fond, besoins = new Set();
+  const regleRosace = nom => `${pre}rosace:${nom}`;
+  const relief = (tour, forme) => { besoins.add(`${tour}|${forme}`); return `${pre}relief:${tour}|${forme}`; };
+  for (const [nom, R] of Object.entries(rosaces)) {
     const vars = { n: R.petales, dn: R.decalagePetales ?? 0, m: R.ordre, dm: R.decalageOrdre ?? 0 };
     const appels = [];
     R.couches.forEach((c, j) => {
@@ -311,14 +311,14 @@ function compileRosaces(m, regles, besoins) {
           break;
         }
         case 'flocon': {
-          const pre = `flocon:${nom}:${j}:`;
+          const preF = `${pre}flocon:${nom}:${j}:`;
           vars[p + 'r'] = c.taille; vars[p + 'rot'] = c.rotation ?? 0;
-          reglesFlocon(c.branches, pre, relief(c.relief, 'SQUARE'), regles);
-          ajoute({ regle: `${pre}flocon`, t: sansZeros({ z, r: V(p + 'rot'), s: V(p + 'r'), ...col }) });
+          reglesFlocon(c.branches, preF, relief(c.relief, 'SQUARE'), regles);
+          ajoute({ regle: `${preF}flocon`, t: sansZeros({ z, r: V(p + 'rot'), s: V(p + 'r'), ...col }) });
           break;
         }
         case 'anneauxPetales': {
-          const nomA = `anneaux:${nom}:${j}`;
+          const nomA = `${pre}anneaux:${nom}:${j}`;
           vars[p + 'P'] = c.portee; vars[p + 'L0'] = fois(V(p + 'P'), c.longueur);
           vars[p + 'tor'] = c.torsion; vars[p + 'mou'] = c.moulinet;
           ajoute({ regle: nomA, t: sansZeros({ z, ...col }),
@@ -332,6 +332,11 @@ function compileRosaces(m, regles, besoins) {
     });
     regles[regleRosace(nom)] = [{ vars, appels }];
   }
+  for (const b of besoins) { // un relief = le style d'une tour (raison, couche, dérive) appliqué à une forme choisie ailleurs
+    const [nom, forme] = b.split('|');
+    if (tours[nom]) regles[`${pre}relief:${b}`] = regleDeTour({ ...tours[nom], taille: 1 }, `${pre}relief:${b}`, forme);
+  }
+  return regleRosace(principale);
 }
 
 // Un anneau de pétales (paramètres : tip, k, L0, P, tor, mou), puis l'anneau suivant, plus près du centre et par-dessus.

@@ -1,0 +1,189 @@
+// Tests de la traduction des graphes de boîtes : node --test tests/*.test.js
+// Les œuvres de la version 1, reconstruites en graphe, doivent donner exactement les mêmes tours.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { developpePourImage, graineDeTexte, TAILLE_TOUR } from '../web/moteur.js';
+import { OEUVRES, EXEMPLES, compile, placementsSommets } from '../web/modele.js';
+import { BOITES, compileGraphe, valide, ErreurGraphe } from '../web/graphe.js';
+
+// --- construire un graphe ---------------------------------------------------------------------------------------------------
+
+function graphe() {
+  const g = { noeuds: {}, liens: [] };
+  let k = 0;
+  // b(type, réglages, { entrée: id | [ids] })
+  g.b = (type, reglages = {}, entrees = {}) => {
+    const id = `n${k++}`;
+    g.noeuds[id] = { type, x: 0, y: 0, reglages: { ...structuredClone(BOITES[type].reglages), ...reglages } };
+    for (const [e, src] of Object.entries(entrees)) g.lie(src, id, e);
+    return id;
+  };
+  g.lie = (src, id, e) => [].concat(src).forEach((s, rang) => g.liens.push({ de: s, vers: id, entree: e, rang }));
+  return g;
+}
+const propre = g => ({ noeuds: g.noeuds, liens: g.liens, sortie: g.sortie }); // sans les fonctions d'aide
+
+// le motif « grande tour + trois petites aux sommets », dans un groupe (plusieurs versions : un Au hasard)
+function groupeSommets(g, versions) {
+  const sg = graphe();
+  const empilers = versions.map(({ grande, petite }) => {
+    const tg = grande && sg.b('tour', grande), tp = sg.b('tour', petite);
+    return sg.b('empiler', {}, { motifs: placementsSommets(grande ? 'G' : null, 'P').map(p =>
+      sg.b('transformer', { x: p.x, y: p.y, r: p.r, s: p.s }, { motif: p.tour === 'G' ? tg : tp })) });
+  });
+  sg.sortie = versions.length > 1 ? sg.b('hasard', { poids: versions.map(v => v.poids ?? 1) }, { motifs: empilers }) : empilers[0];
+  return g.b('groupe', { nom: 'sommets', graphe: propre(sg) });
+}
+
+// une œuvre « couronnes et récursion » de la version 1, en graphe
+function oeuvreEnGraphe(m, groupe) {
+  const g = graphe();
+  const sommets = groupe(g);
+  const rec = g.b('recursion');
+  const suite = g.b('suite', { recursion: rec });
+  const versions = m.medaillon.versions.map(v => {
+    const c = v.couronnes[0], S = v.suite;
+    return g.b('empiler', {}, { motifs: [
+      g.b('cercle', { nombre: c.copies, pas: c.pas }, { motif: sommets }),
+      g.b('transformer', { s: S.echelle, r: S.rotation, z: S.z, h: S.h, sat: S.sat, b: S.b, a: S.a }, { motif: suite }),
+    ] });
+  });
+  g.lie(g.b('hasard', { poids: m.medaillon.versions.map(v => v.poids) }, { motifs: versions }), rec, 'corps');
+  const M = m.medaillon;
+  const med = g.b('medaillon', { rotation: M.rotation, echelle: M.echelle, couleur: M.couleur }, { motif: rec });
+  const T = m.tableau;
+  g.sortie = g.b('grille', { lignes: T.lignes, colonnes: T.colonnes, pas: T.pas, marge: T.marge, fond: T.fond }, { medaillon: med });
+  return propre(g);
+}
+
+const tourDe = t => ({ forme: t.forme, taille: t.taille, raison: t.raison, z: t.z, h: t.h, sat: t.sat, b: t.b, a: t.a });
+
+function memeImage(gramA, gramB, graine, nom) {
+  const a = developpePourImage(gramA, { graine: graineDeTexte(graine), largeur: 500, hauteur: 500 });
+  const b = developpePourImage(gramB, { graine: graineDeTexte(graine), largeur: 500, hauteur: 500 });
+  assert.equal(a.nTours, b.nTours, `${nom} : nombre de tours`);
+  assert.ok(a.nTours > 100, nom);
+  for (let i = 0; i < a.tours.length; i++) {
+    if (!Object.is(a.tours[i], b.tours[i])) assert.fail(`${nom} : tour ${Math.floor(i / TAILLE_TOUR)}, champ ${i % TAILLE_TOUR} : ${a.tours[i]} ≠ ${b.tours[i]}`);
+  }
+}
+
+// --- les œuvres de la version 1 ---------------------------------------------------------------------------------------------
+
+test('3174 en graphe : exactement la même image que la version 1', () => {
+  const m = OEUVRES['3174'];
+  const G = oeuvreEnGraphe(m, g => groupeSommets(g, [{ grande: tourDe(m.tours.grande), petite: tourDe(m.tours.petite) }]));
+  for (const graine of ['3174', 'autre', 'x9']) memeImage(compileGraphe(G, graine), compile(m, graine), graine, '3174');
+});
+
+test('3175 en graphe (motif à deux versions, disques) : la même image', () => {
+  const m = OEUVRES['3175'], T = m.tours;
+  const G = oeuvreEnGraphe(m, g => groupeSommets(g, [
+    { grande: tourDe(T.grande), petite: tourDe(T.petite) }, { grande: tourDe(T.grandeRonde), petite: tourDe(T.petiteRonde) }]));
+  memeImage(compileGraphe(G, '3175'), compile(m), '3175', '3175');
+});
+
+test('3189 en graphe (transparences, poids, valeurs au hasard) : la même image', () => {
+  const m = OEUVRES['3189'], T = m.tours;
+  const G = oeuvreEnGraphe(m, g => groupeSommets(g, [
+    { grande: tourDe(T.grande), petite: tourDe(T.petite), poids: 1 }, { grande: null, petite: tourDe(T.petiteRonde), poids: 0.2 }]));
+  for (const graine of ['3189', 'y']) memeImage(compileGraphe(G, graine), compile(m, graine), graine, '3189');
+});
+
+test('rosaces de pierre (boîte fournie Rosace, palette, composition libre) : la même image', () => {
+  const m = EXEMPLES.pierre, M = m.medaillon, T = m.tableau;
+  const g = graphe();
+  const ros = g.b('rosace', { rosace: M.rosace, rosaces: m.rosaces, tours: m.tours });
+  const med = g.b('medaillon', { rotation: M.rotation, echelle: M.echelle, couleur: M.couleur, palette: M.palette }, { motif: ros });
+  g.sortie = g.b('libre', { ...T.libre, marge: T.marge, fond: T.fond }, { medaillon: med });
+  memeImage(compileGraphe(propre(g), m.graine), compile(m), m.graine, 'pierre');
+});
+
+test('flocons à branches (boîte fournie Flocon) : la même image', () => {
+  const m = EXEMPLES.flocon, M = m.medaillon, T = m.tableau;
+  const g = graphe();
+  const { trait, ...branches } = M.branches;
+  const flo = g.b('flocon', { branches: M.branches, trait: m.tours[trait] });
+  const med = g.b('medaillon', { rotation: M.rotation, echelle: M.echelle, couleur: M.couleur }, { motif: flo });
+  g.sortie = g.b('grille', { lignes: T.lignes, colonnes: T.colonnes, pas: T.pas, marge: T.marge, fond: T.fond }, { medaillon: med });
+  void branches;
+  memeImage(compileGraphe(propre(g), m.graine), compile(m), m.graine, 'flocon');
+});
+
+// --- un graphe nouveau ------------------------------------------------------------------------------------------------------
+
+function fleurSimple({ fige = false, index = false } = {}) {
+  const g = graphe();
+  const petale = g.b('tour', { forme: 'PETALE', raison: 0.93, b: 0.05 });
+  const tr = g.b('transformer', { x: 0.4, s: 0.6, sy: 0.25 }, { motif: petale });
+  if (fige !== null) g.lie(g.b('nombre', { valeur: { hasard: [0.3, 0.5] }, fige }), tr, 'reglage:x');
+  if (index) { // taille = 0,3 + 0,05 × rang de la copie (deux calculs enchaînés)
+    const fois = g.b('calcul', { op: 'fois', a: 0.05 }, { 'reglage:b': g.b('index') });
+    g.lie(g.b('calcul', { op: 'plus', b: 0.3 }, { 'reglage:a': fois }), tr, 'reglage:s');
+  }
+  const couronne = g.b('cercle', { nombre: 12, pas: 30 }, { motif: tr });
+  const anneau = g.b('transformer', { s: 2 }, { motif: g.b('tour', { forme: 'ANNEAU', raison: 0.9 }) });
+  const coeur = g.b('transformer', { s: 0.2 }, { motif: g.b('tour', { forme: 'CIRCLE', raison: 0.95 }) });
+  const med = g.b('medaillon', { couleur: { h: 330, sat: 0.6, b: 0.8, a: 1 } }, { motif: g.b('empiler', {}, { motifs: [couronne, anneau, coeur] }) });
+  g.sortie = g.b('grille', { lignes: 2, colonnes: 2, pas: 2.4 }, { medaillon: med });
+  return propre(g);
+}
+
+test('fleur simple : douze pétales, un anneau, un cœur par médaillon', () => {
+  const r = developpePourImage(compileGraphe(fleurSimple({ fige: null })), { graine: 1, largeur: 400, hauteur: 400 });
+  assert.equal(r.nTours, 4 * 14);
+  assert.ok(!r.coupe);
+});
+
+test('valeur par copie ou figée', () => {
+  // distance de chaque pétale au centre de son médaillon (grille au pas 2,4 : centres en 0 et 2,4)
+  const distances = G => {
+    const r = developpePourImage(compileGraphe(G), { graine: 7, largeur: 400, hauteur: 400 });
+    const d = new Set();
+    for (let i = 0; i < r.nTours; i++) {
+      const o = i * TAILLE_TOUR;
+      if (r.tours[o + 25] !== 3) continue; // les pétales
+      const e = r.tours[o + 4], f = r.tours[o + 5];
+      d.add(Math.round(Math.hypot(e - Math.round(e / 2.4) * 2.4, f - Math.round(f / 2.4) * 2.4) * 1e4));
+    }
+    return d.size;
+  };
+  assert.ok(distances(fleurSimple({ fige: false })) > 40, 'par copie : chaque pétale tire sa distance');
+  assert.equal(distances(fleurSimple({ fige: true })), 4, 'figée : une distance par médaillon (4 médaillons)');
+});
+
+test('index de copie : la taille varie d\'une copie à l\'autre', () => {
+  const r = developpePourImage(compileGraphe(fleurSimple({ fige: null, index: true })), { graine: 1, largeur: 400, hauteur: 400 });
+  const tailles = new Set();
+  for (let i = 0; i < r.nTours; i++) if (r.tours[i * TAILLE_TOUR + 25] === 3) tailles.add(r.tours[i * TAILLE_TOUR + 26].toFixed(4));
+  assert.equal(tailles.size, 12);
+});
+
+// --- validation -------------------------------------------------------------------------------------------------------------
+
+test('validation : types, entrées manquantes, boucles, suites hors de leur récursion', () => {
+  const erreur = (G, re) => assert.throws(() => valide(G), e => e instanceof ErreurGraphe && re.test(e.message));
+  let g = graphe();
+  const n = g.b('nombre');
+  const t = g.b('transformer', {}, { motif: n });
+  g.sortie = t;
+  erreur(propre(g), /ne peut pas aller/);
+
+  g = graphe();
+  g.sortie = g.b('cercle');
+  erreur(propre(g), /n'est pas reliée/);
+
+  g = graphe();
+  const a = g.b('transformer'), b2 = g.b('transformer', {}, { motif: a });
+  g.lie(b2, a, 'motif');
+  g.sortie = b2;
+  erreur(propre(g), /boucle/);
+
+  g = graphe();
+  const rec = g.b('recursion', {}, { corps: g.b('forme') });
+  const s = g.b('suite', { recursion: rec });
+  g.sortie = g.b('empiler', {}, { motifs: [rec, s] });
+  erreur(propre(g), /dans le corps de sa Récursion/);
+
+  assert.doesNotThrow(() => valide(fleurSimple()));
+});

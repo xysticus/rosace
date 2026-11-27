@@ -22,6 +22,8 @@
 //            params : { nom: valeur } transmis à la règle appelée, qui les lit comme des variables (CFDG 3 : shape f(x)) ;
 //                     pour une tour d'anneau ou d'arc, params q et alpha donnent la forme (voir FORMES),
 //            si : valeur ; l'appel n'a lieu que si elle est > 0,
+//            avant : ajustement (ou liste) appliqué avant la répétition (un motif répété, puis transformé en bloc),
+//            dans une répétition, la variable « #i » vaut le rang de la copie (0, 1, 2…),
 //            t peut aussi être une liste d'ajustements, appliqués l'un après l'autre (CFDG : [[ ]]),
 //            regle peut être { choix: [noms] } (une règle au hasard)
 //   valeurs : nombre, { choix: [...] }, { hasard: [min, max] }, { var: "nom" }, { plus: [...] }, { fois: [...] },
@@ -244,15 +246,23 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     let rang = 0;
     for (const ap of v.appels) {
       if (ap.si !== undefined && !(evalue(ap.si, tire, vars) > 0)) continue;
+      let M0 = nd.M, c0 = nd.c, z0 = nd.z;
+      if (ap.avant) {
+        for (const t of Array.isArray(ap.avant) ? ap.avant : [ap.avant]) {
+          const aj = ajustement(evalueT(t, tire, vars));
+          M0 = compose(M0, aj.m); c0 = ajusteCouleur(c0, aj); z0 += aj.z;
+        }
+      }
       const n = ap.repete ? Math.max(0, Math.round(evalue(ap.repete.n, tire, vars))) : 1;
       let Mr = IDENTITE, zr = 0, cRep = null;
       if (ap.repete) cRep = ajustement(evalueT(ap.repete.t || {}, tire, vars));
-      let cBase = nd.c;
+      let cBase = c0;
       const rangCommun = ap.repete?.memeGraine ? rang++ : -1;
       for (let i = 0; i < n; i++) {
         // réévalués à chaque tour de boucle, comme CFDG ; une liste d'ajustements s'applique dans l'ordre
+        if (ap.repete) vars['#i'] = i;
         const ajs = (Array.isArray(ap.t) ? ap.t : [ap.t || {}]).map(t => ajustement(evalueT(t, tire, vars)));
-        let M = compose(nd.M, Mr), c = cBase, z = nd.z + zr;
+        let M = compose(M0, Mr), c = cBase, z = z0 + zr;
         for (const aj of ajs) { M = compose(M, aj.m); c = ajusteCouleur(c, aj); z += aj.z; }
         const g = combine(nd.g, rangCommun >= 0 ? rangCommun : rang++);
         if (ap.forme) {

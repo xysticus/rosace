@@ -184,6 +184,24 @@ Aucun risque technique bloquant côté moteur et rendu : la traduction vise une 
 4. Le reste du catalogue, réorganisation automatique, copier / coller.
 5. Sur téléphone : les réglages des boîtes, rangés par boîte, sous l'image (pas de composition de graphe).
 
+### 9 bis. Étape 1 faite (2026-11-27)
+
+`web/graphe.js` : le catalogue des boîtes (forme, tour, transformer, répéter en cercle, en ligne, miroir, empiler, au hasard,
+présence, récursion et suite, groupe, rosace et flocon fournis, nombre, calcul, index de copie, médaillon, grille,
+composition libre), la validation (types des prises, entrées manquantes, boucles, suites hors de leur récursion, avec la boîte
+fautive) et la traduction en grammaire. `tests/graphe.test.js` : **3174, 3175, 3189, les rosaces de pierre et les flocons
+reconstruits en graphe donnent exactement les mêmes tours que la version 1** (comparaison bit à bit, plusieurs graines) ; plus
+une fleur simple, valeurs par copie ou figées, index de copie, validation.
+
+Clé de l'identité exacte : Transformer, Répéter, Empiler et Présence ne créent pas de règle, ils modifient ou assemblent les
+appels de leurs entrées ; seules Tour, Au hasard, Récursion, Groupe et les boîtes fournies en créent une. Le graphe donne
+alors le même arbre d'appels, donc les mêmes graines. Au moteur, deux ajouts : `avant` (un ajustement appliqué avant la
+répétition : un motif répété puis transformé en bloc) et la variable `#i` (rang de la copie). Les neuf tableaux de la
+version 1 sont inchangés (empreintes identiques avant et après).
+
+Pas encore fait : 3182, dont les couronnes fixes ont leur propre couleur absolue alors que la boîte Médaillon applique sa
+couleur à tout son motif ; il faudra une couleur absolue dans Transformer (le moteur l'a déjà : hx, satx, bx).
+
 ## 10. Conclusion
 
 **Faisable.** Le moteur, le rendu, la graine et tout l'outillage de la version 1 servent tels quels : un graphe de nœuds se
