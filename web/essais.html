@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Rosace : essais de l'éditeur</title><link rel="stylesheet" href="rosace.css"></head>
+<body>
+<!-- Essais de l'éditeur dans un vrai navigateur (non publiée) : python3 -m http.server -d web, puis /essais.html -->
+<pre id="resultat">essais en cours…</pre>
+<div id="editeur" class="editeur" hidden></div>
+<script type="module">
+import { Editeur } from './editeur.js';
+import { OEUVRES, compile } from './modele.js';
+import { developpePourImage } from './moteur.js';
+
+const lignes = [];
+let echecs = 0;
+const verifie = (nom, ok) => { lignes.push(`${ok ? 'ok   ' : 'ÉCHEC'} ${nom}`); if (!ok) echecs++; };
+let changements = 0;
+const racine = document.getElementById('editeur');
+const ed = new Editeur(racine, () => changements++);
+const m = structuredClone(OEUVRES['3174']);
+ed.affiche(m);
+
+const champ = (etiquette, n = 0) =>
+  [...racine.querySelectorAll('label.champ')].filter(l => l.querySelector('span')?.textContent === etiquette)[n];
+const saisis = (label, texte) => { const t = label.querySelector('.valeur'); t.value = texte; t.dispatchEvent(new Event('change')); };
+const bouton = texte => [...racine.querySelectorAll('button')].filter(b => b.textContent === texte);
+
+saisis(champ('lignes'), '2');
+verifie('lignes = 2', m.tableau.lignes === 2 && changements === 1);
+saisis(champ('lignes'), '2,7');
+verifie('entier arrondi', m.tableau.lignes === 3);
+saisis(champ('colonnes'), 'abc');
+verifie('saisie invalide refusée', m.tableau.colonnes === 4 && champ('colonnes').querySelector('.invalide'));
+const curseur = champ('marge').querySelector('input[type=range]');
+curseur.value = '1'; curseur.dispatchEvent(new Event('input'));
+verifie('curseur', m.tableau.marge === 1 && champ('marge').querySelector('.valeur').value === '1');
+saisis(champ('échelle', 1), '0,7 ; 0,8');
+verifie('valeur au hasard (choix)', JSON.stringify(m.medaillon.versions[0].suite.echelle) === '{"choix":[0.7,0.8]}');
+verifie('curseur masqué pour une valeur au hasard', champ('échelle', 1).classList.contains('tire'));
+saisis(champ('rotation (°)'), '0 à 30');
+verifie('valeur au hasard (intervalle)', JSON.stringify(m.medaillon.rotation) === '{"hasard":[0,30]}');
+
+bouton('+ version')[0].click();
+verifie('+ version', m.medaillon.versions.length === 9);
+bouton('dupliquer')[0].click();
+verifie('dupliquer', m.medaillon.versions.length === 10 && m.medaillon.versions[1] !== m.medaillon.versions[0]);
+
+verifie('suppression d\'un motif utilisé bloquée', racine.querySelector('.panneau:nth-child(5) .entete button').disabled);
+const nomMotif = racine.querySelector('input.nom');
+nomMotif.value = 'etoile'; nomMotif.dispatchEvent(new Event('change'));
+verifie('renommer un motif met à jour les couronnes',
+  'etoile' in m.motifs && !('sommets' in m.motifs) && m.medaillon.versions.every(v => v.couronnes.every(c => c.motif === 'etoile')));
+const nomTour = [...racine.querySelectorAll('input.nom')].find(e => e.value === 'petite');
+nomTour.value = 'pointe'; nomTour.dispatchEvent(new Event('change'));
+verifie('renommer une tour met à jour les motifs', m.motifs.etoile[0].placements.filter(p => p.tour === 'pointe').length === 3);
+
+bouton('+ tour')[0].click();
+verifie('+ tour', 'tour2' in m.tours);
+const supprTour2 = [...racine.querySelectorAll('.carte')].find(c => c.querySelector('input.nom')?.value === 'tour2').querySelector('button');
+verifie('une tour inutilisée peut être supprimée', !supprTour2.disabled);
+supprTour2.click();
+verifie('supprimer une tour', !('tour2' in m.tours));
+bouton('+ motif')[0].click();
+verifie('+ motif (avec gabarit)', m.motifs.motif2?.[0].placements.length === 4);
+bouton('+ couronne fixe')[0].click();
+verifie('+ couronne fixe', m.medaillon.couronnesFixes.length === 1);
+bouton('+ version du motif')[0].click();
+verifie('+ version du motif', m.motifs.etoile.length === 2);
+
+let r;
+try { r = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }
+verifie('le modèle édité se développe', r && r.nTours > 0 && !r.coupe);
+
+document.getElementById('resultat').textContent = `${echecs ? echecs + ' ÉCHEC(S)' : 'TOUT VA BIEN'}\n\n${lignes.join('\n')}`;
+</script>
+</body>
+</html>

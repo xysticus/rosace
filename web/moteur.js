@@ -8,7 +8,16 @@
 // Le hasard est positionnel : chaque appel de règle reçoit une graine tirée de celle de son parent et de son rang. La structure
 // de l'image ne dépend donc ni de la résolution (le seuil d'arrêt), ni de l'ordre de développement.
 //
-// Format de la grammaire : voir prereglages.js.
+// Format de la grammaire (produite par modele.js à partir de ce que l'interface édite) :
+//   depart : nom de la règle de départ
+//   fond   : ajustement du fond depuis le blanc { h, sat, b }
+//   marge  : marge autour de la boîte englobante, en unités ; cadre : [x0, y0, x1, y1] impose le cadrage
+//   regles : { nom: [version, ...] }, une version = { poids (1 par défaut), vars, appels: [appel, ...] }
+//   appel  : { regle: "nom" } ou { forme: "TRIANGLE" | "CIRCLE" | "SQUARE" },
+//            t : ajustements { x, y, z, r, s (ou [sx, sy]), f, skew, h, sat, b, a }, dans l'ordre canonique de CFDG
+//                (translation, rotation, échelle) quel que soit l'ordre d'écriture,
+//            repete : { n, t } : n copies, la i-ème avec l'ajustement t appliqué i fois (« 4*{y 1.2} » ou « loop 4 [y 1.2] »)
+//   valeurs : nombre, { choix: [...] }, { hasard: [min, max] }, { var: "nom" }, { plus: [...] }
 
 export const FORMES = { TRIANGLE: 0, CIRCLE: 1, SQUARE: 2 };
 
@@ -169,10 +178,10 @@ class Sortie {
 
 // Développe la grammaire. seuil : taille minimale (en unités du dessin) d'un appel de règle, en dessous de laquelle on ne le
 // développe pas (CFDG : 0,3 pixel). Renvoie { tours (Float32Array), nTours, nPrims, boite, zmin, zmax, coupe }.
-export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, tours = analyse(gram) } = {}) {
+export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds = 2e6, tours = analyse(gram) } = {}) {
   const sortie = new Sortie();
   const pile = [{ regle: gram.depart, M: IDENTITE, c: NOIR, z: 0, g: graine >>> 0 }];
-  let coupe = false;
+  let coupe = false, noeuds = 0;
   const logSeuil = Math.log(seuil);
 
   while (pile.length) {
@@ -189,6 +198,8 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, tours = ana
     }
     const versions = gram.regles[nd.regle];
     if (!versions) throw new Error(`règle inconnue : ${nd.regle}`);
+    if (!versions.length) continue;
+    if (++noeuds > maxNoeuds) { coupe = true; break; } // garde-fou : récursion qui ne rétrécit pas
     const tire = tireur(nd.g);
     let v = versions[0];
     if (versions.length > 1) {
@@ -253,7 +264,7 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, tours = ana
 
 // Développe pour une image de largeur × hauteur pixels : une première passe grossière donne le cadrage (pixels par unité),
 // la seconde applique le seuil de CFDG (0,3 pixel). Renvoie le résultat de developpe() et la vue { cx, cy, ppu }.
-export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims } = {}) {
+export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims = 3e7 } = {}) {
   const tours = analyse(gram);
   const marge = gram.marge || 0;
   let boite;
@@ -263,6 +274,7 @@ export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx
     const grossier = developpe(gram, { graine, seuil: 0.02, tours, maxPrims });
     boite = grossier.boite;
   }
+  if (!(boite[2] > boite[0])) boite = [-1, -1, 1, 1]; // rien à dessiner
   const L = boite[2] - boite[0] + 2 * marge, H = boite[3] - boite[1] + 2 * marge;
   const ppu = Math.min(largeur / L, hauteur / H);
   const r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims });

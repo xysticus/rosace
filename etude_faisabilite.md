@@ -206,6 +206,21 @@ rosace/
 5. Flocon à branches.
 6. Export PNG haute définition, Worker, rendu progressif ; publication.
 
+### 8 bis. L'interface d'édition (2026-11-27)
+
+Faite (étape 4). `web/modele.js` décrit un tableau par les cinq étages de la section 2 (tableau, médaillon et sa récursion,
+couronnes fixes, motifs, tours) et le compile en grammaire pour le moteur ; les cinq œuvres y sont décrites, donc modifiables.
+`web/editeur.js` en fait des panneaux repliables (téléphone d'abord : sous l'image ; sur grand écran : à côté). Choix faits :
+
+- une seule zone de saisie par réglage, avec curseur : `15`, `15 ; 30` (au hasard parmi), `0 à 30` (au hasard entre) ;
+- probabilités affichées en pourcentage à côté des poids ; renommer un motif ou une tour met à jour ses utilisations, et on ne
+  peut pas supprimer ce qui est utilisé ;
+- garde-fous : raison des tours ≤ 0,995, échelle de la suite < 1, plafond de formes et de nœuds (le moteur s'arrête et le dit) ;
+- un tableau se retrouve par son lien (`#oeuvre=…&graine=…`, ou `#t=` + le modèle compressé, ≈ 700 caractères), par « Mes
+  tableaux » (stockage du navigateur) ou par un fichier JSON ; export PNG 2000 ou 4000 px.
+
+Les carrés invisibles de 1550 (qui fixaient le cadrage) sont remplacés par une marge équivalente.
+
 ## 9. Conclusion
 
 **Faisable.** Les cinq œuvres utilisent un sous-ensemble réduit et homogène de CFDG (trois primitives, des tours en

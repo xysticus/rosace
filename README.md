@@ -7,7 +7,24 @@ Page : https://xysticus.github.io/rosace/
 
 <p align="center"><img src="exemples/imgs/full_3182.jpg" alt="Tableau froid 2 : seize médaillons colorés" width="420"></p>
 
-## État : prototype de rendu
+## Utilisation
+
+Choisir un tableau (une des cinq œuvres d'origine, ou un des siens), puis tout régler dans les panneaux :
+
+- **Tableau** : lignes, colonnes, pas de la grille, marge, couleur du fond ;
+- **Médaillon : départ** : rotation, échelle et couleur que reçoit chaque médaillon ;
+- **Médaillon : récursion** : les versions, tirées au sort selon leur poids ; chacune dessine des couronnes puis relance le
+  médaillon en plus petit (échelle, rotation, couche, dérive de couleur) ;
+- **Couronnes fixes** : dessinées une fois sous le médaillon ;
+- **Motifs** : ce que répète une couronne : des tours posées (position, rotation, échelle), avec des versions au hasard ;
+- **Tours** : une forme (triangle, disque, carré) redessinée en se réduisant, en dégradé.
+
+Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
+dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;
+**Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **Plus** exporte une image PNG (2000 ou 4000 px) ou le
+tableau en JSON, et importe un JSON.
+
+## Comment c'est fait
 
 - `web/moteur.js` développe une grammaire à la manière de CFDG (règles à versions pondérées, transformations, couleurs relatives,
   récursion arrêtée à 0,3 pixel) en une liste de **tours** : une tour est une forme redessinée en se réduisant, en dégradé. Le moteur
@@ -16,7 +33,7 @@ Page : https://xysticus.github.io/rosace/
   de formes par tableau, en quelques dizaines de millisecondes sur ordinateur).
 - Le hasard est piloté par une **graine**, et il est positionnel : chaque médaillon, chaque branche a sa propre graine tirée de sa
   place dans l'arbre. La même graine donne la même image, quelle que soit la résolution.
-- `web/prereglages.js` : les cinq œuvres d'origine, traduites. L'adresse de la page garde l'œuvre et la graine.
+- `web/modele.js` : le modèle d'un tableau (ce que l'interface édite) et les cinq œuvres d'origine, traduites.
 
 | œuvre | fichier d'origine |
 |---|---|
@@ -28,13 +45,14 @@ Page : https://xysticus.github.io/rosace/
 
 Le principe des tours vient de *Voronoi*, par AK (galerie Context Free n° 1288).
 
-L'étude de faisabilité et la suite prévue (interface d'édition, flocon à branches) : [etude_faisabilite.md](etude_faisabilite.md).
+L'étude de faisabilité et la suite prévue (flocon à branches) : [etude_faisabilite.md](etude_faisabilite.md).
 
 ## Lancer en local
 
 ```
 python3 -m http.server 8765 -d web     # puis http://localhost:8765/
-node --test tests/*.test.js            # tests du moteur
+node --test tests/*.test.js            # tests du moteur, du modèle, des liens
+                                       # et http://localhost:8765/essais.html : essais de l'éditeur dans le navigateur
 ```
 
 (Les modules JavaScript ne se chargent pas depuis `file://` : il faut un petit serveur.)

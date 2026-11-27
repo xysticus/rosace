@@ -4,29 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rosace</title>
+<meta name="description" content="Tableaux de médaillons à symétrie centrale, à la manière de Context Free.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="rosace.css">
 </head>
 <body>
 <header>
-  <h1>Rosace <small>prototype de rendu</small></h1>
-  <div class="reglages">
-    <label>Œuvre <select id="oeuvre"></select></label>
-    <label>Graine <input id="graine" size="10" autocomplete="off"></label>
-    <button id="hasard" title="Graine au hasard">🎲</button>
-    <label>Résolution <select id="resolution">
-      <option value="1">écran</option>
-      <option value="dpr" selected>écran × densité</option>
-      <option value="2">× 2</option>
-    </select></label>
-    <label class="case"><input type="checkbox" id="voirOriginal" checked> original</label>
+  <h1>Rosace</h1>
+  <div class="barre">
+    <label>Tableau <select id="tableau"></select></label>
+    <label>Graine <input id="graine" size="9" autocomplete="off" spellcheck="false"></label>
+    <button id="hasard" type="button" title="Nouvelle graine au hasard">🎲</button>
+    <button id="enregistrer" type="button" title="Enregistrer dans « Mes tableaux » (dans ce navigateur)">Enregistrer</button>
+    <button id="lien" type="button" title="Copier le lien : il contient tout le tableau">Lien</button>
+    <details class="menu">
+      <summary>Plus</summary>
+      <div class="menu-contenu">
+        <button id="png2000" type="button">Image PNG 2000 px</button>
+        <button id="png4000" type="button">Image PNG 4000 px</button>
+        <button id="exporter" type="button">Exporter en JSON</button>
+        <label class="bouton">Importer un JSON <input id="importer" type="file" accept=".json,application/json" hidden></label>
+        <button id="supprimer" type="button">Supprimer de « Mes tableaux »</button>
+        <label class="case">Résolution
+          <select id="resolution">
+            <option value="1">écran</option>
+            <option value="dpr">écran × densité</option>
+          </select>
+        </label>
+      </div>
+    </details>
   </div>
 </header>
-<main>
-  <figure class="cadre"><canvas id="toile"></canvas><figcaption>Rosace</figcaption></figure>
-  <figure class="cadre" id="cadreOriginal"><img id="original" alt="Rendu d'origine (galerie Context Free)"><figcaption>Original (Context Free)</figcaption></figure>
-</main>
-<p id="mesures" class="mesures"></p>
+<div class="atelier">
+  <section class="vue">
+    <div class="toile-cadre">
+      <canvas id="toile"></canvas>
+      <img id="original" class="cache" alt="Rendu d'origine (galerie Context Free)">
+    </div>
+    <div class="sous-toile">
+      <label class="case" id="caseOriginal"><input type="checkbox" id="voirOriginal"> voir l'original (Context Free)</label>
+      <span id="message" class="message" role="status"></span>
+    </div>
+    <p id="mesures" class="mesures"></p>
+  </section>
+  <aside id="editeur" class="editeur" aria-label="Réglages du tableau"></aside>
+</div>
 <script type="module" src="interface.js"></script>
 </body>
 </html>

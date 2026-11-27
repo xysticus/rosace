@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { developpe, developpePourImage, graineDeTexte, analyse, ajuste, couleurDeFond } from '../web/moteur.js';
-import { PREREGLAGES } from '../web/prereglages.js';
+import { OEUVRES, compile } from '../web/modele.js';
+import { lisValeur, ecrisValeur } from '../web/valeurs.js';
+import { encode, decode } from '../web/partage.js';
+
+const PREREGLAGES = Object.fromEntries(Object.entries(OEUVRES).map(([id, m]) => [id, compile(m)]));
 
 const empreinte = r => {
   let h = 0x811c9dc5;
@@ -21,10 +25,10 @@ test('ajustements relatifs de CFDG', () => {
 });
 
 test('les tours des œuvres sont reconnues', () => {
-  assert.deepEqual(Object.keys(analyse(PREREGLAGES['3174'])).sort(), ['little_tower', 'tower']);
-  assert.deepEqual(Object.keys(analyse(PREREGLAGES['3175'])).sort(),
-    ['little_tower', 'little_tower_round', 'tower', 'tower_round']);
-  assert.equal(analyse(PREREGLAGES['3189']).tower.P[0], 1.1); // TRIANGLE [s 1.1]
+  for (const [id, m] of Object.entries(OEUVRES)) {
+    assert.deepEqual(Object.keys(analyse(PREREGLAGES[id])).sort(), Object.keys(m.tours).map(n => `tour:${n}`).sort(), id);
+  }
+  assert.equal(analyse(PREREGLAGES['3189'])['tour:grande'].P[0], 1.1); // TRIANGLE [s 1.1]
 });
 
 test('même graine, même résultat ; autre graine, autre résultat', () => {
@@ -51,10 +55,33 @@ test('le hasard ne dépend pas de la résolution', () => {
 });
 
 test('volume des œuvres à 800 px (non-régression)', () => {
-  const attendu = { 1550: 1250610, 3174: 1210952, 3175: 2304750, 3182: 1123872, 3189: 1716078 };
+  const attendu = { 1550: 1271524, 3174: 1140316, 3175: 2470238, 3182: 1123764, 3189: 1716063 };
   for (const [id, n] of Object.entries(attendu)) {
-    const r = developpePourImage(PREREGLAGES[id], { graine: graineDeTexte(id), largeur: 800, hauteur: 800 });
+    const r = developpePourImage(PREREGLAGES[id], { graine: graineDeTexte(OEUVRES[id].graine), largeur: 800, hauteur: 800 });
     assert.equal(r.nPrims, n, id);
     assert.ok(!r.coupe);
   }
+});
+
+test('saisie des valeurs', () => {
+  assert.equal(lisValeur('0,75'), 0.75);
+  assert.equal(lisValeur('-0.019'), -0.019);
+  assert.deepEqual(lisValeur('15 ; 30'), { choix: [15, 30] });
+  assert.deepEqual(lisValeur('0,7 0,8'), { choix: [0.7, 0.8] });
+  assert.deepEqual(lisValeur('0 à 30'), { hasard: [0, 30] });
+  assert.deepEqual(lisValeur('-10..10'), { hasard: [-10, 10] });
+  assert.equal(lisValeur('abc'), undefined);
+  assert.equal(lisValeur('15 ; 30', { aleatoire: false }), undefined);
+  for (const v of [0.86, { choix: [0.7, 0.8, 0.86] }, { hasard: [0, 360] }]) assert.deepEqual(lisValeur(ecrisValeur(v)), v);
+});
+
+test('un tableau tient dans un lien', async () => {
+  for (const m of Object.values(OEUVRES)) assert.deepEqual(await decode(await encode(m)), JSON.parse(JSON.stringify(m)));
+});
+
+test('garde-fou : une récursion qui ne rétrécit pas s\'arrête', () => {
+  const m = structuredClone(OEUVRES['3174']);
+  for (const v of m.medaillon.versions) { v.suite.echelle = 1; v.couronnes = []; }
+  const r = developpePourImage(compile(m), { graine: 1, largeur: 200, hauteur: 200 });
+  assert.ok(r.coupe);
 });

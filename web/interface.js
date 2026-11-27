@@ -1,74 +1,276 @@
-// Page du prototype : choisit une œuvre et une graine, développe la grammaire, la dessine en WebGL 2, affiche les mesures.
-// L'état tient dans l'adresse (#oeuvre=3174&graine=3174&res=dpr) : un lien redonne la même image.
+// La page : un tableau (modèle), sa graine, l'éditeur, le rendu, et la façon de les retrouver.
+//
+// L'adresse contient tout : #oeuvre=3174&graine=… pour une œuvre d'origine non modifiée, sinon #t=<modèle compressé>.
+// « Mes tableaux » sont gardés dans ce navigateur (localStorage) ; l'export JSON et le lien permettent de les emporter.
 
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
-import { PREREGLAGES } from './prereglages.js';
+import { OEUVRES, compile, copie } from './modele.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
+import { Editeur } from './editeur.js';
+import { encode, decode } from './partage.js';
 
 const $ = id => document.getElementById(id);
-const toile = $('toile'), mesures = $('mesures');
+const toile = $('toile');
+const CLE_MES_TABLEAUX = 'rosace.mesTableaux', CLE_RESOLUTION = 'rosace.resolution';
 
-for (const [id, g] of Object.entries(PREREGLAGES)) $('oeuvre').add(new Option(g.nom, id));
+// --- stockage local (peut être indisponible : navigation privée, etc.) ---------------------------------------------------
 
-function litAdresse() {
-  const p = new URLSearchParams(location.hash.slice(1));
-  const oeuvre = PREREGLAGES[p.get('oeuvre')] ? p.get('oeuvre') : '3174';
-  $('oeuvre').value = oeuvre;
-  $('graine').value = p.get('graine') ?? PREREGLAGES[oeuvre].graine;
-  if (p.get('res')) $('resolution').value = p.get('res');
+function lisStockage(cle, defaut) {
+  try { const v = localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch { return defaut; }
 }
-function ecritAdresse() {
-  const p = new URLSearchParams({ oeuvre: $('oeuvre').value, graine: $('graine').value, res: $('resolution').value });
-  history.replaceState(null, '', '#' + p);
+function ecrisStockage(cle, valeur) {
+  try { localStorage.setItem(cle, JSON.stringify(valeur)); return true; } catch { return false; }
 }
+const mesTableaux = () => lisStockage(CLE_MES_TABLEAUX, {});
+
+// --- état ---------------------------------------------------------------------------------------------------------------
+
+let modele;          // le tableau édité
+let source = null;   // { type: 'oeuvre', id } | { type: 'perso', nom } | null
+
+function message(texte, erreur = false) {
+  const m = $('message');
+  m.textContent = texte;
+  m.classList.toggle('erreur', erreur);
+  clearTimeout(message.attente);
+  if (texte) message.attente = setTimeout(() => { m.textContent = ''; }, 5000);
+}
+
+function remplisListe() {
+  const s = $('tableau');
+  s.replaceChildren();
+  const g1 = document.createElement('optgroup');
+  g1.label = 'Œuvres d\'origine';
+  for (const [id, o] of Object.entries(OEUVRES)) g1.append(new Option(`${o.nom} (${id})`, `oeuvre:${id}`));
+  s.append(g1);
+  const mes = Object.keys(mesTableaux()).sort((a, b) => a.localeCompare(b, 'fr'));
+  if (mes.length) {
+    const g2 = document.createElement('optgroup');
+    g2.label = 'Mes tableaux';
+    for (const nom of mes) g2.append(new Option(nom, `perso:${nom}`));
+    s.append(g2);
+  }
+  s.append(new Option('(tableau modifié)', 'modifie'));
+  s.lastChild.disabled = true;
+  majListe();
+}
+
+const sansGraine = m => JSON.stringify({ ...m, graine: undefined });
+function estModifie() {
+  if (!source) return true;
+  const ref = source.type === 'oeuvre' ? OEUVRES[source.id] : mesTableaux()[source.nom];
+  return !ref || sansGraine(ref) !== sansGraine(modele);
+}
+function majListe() {
+  const modifie = estModifie();
+  $('tableau').value = modifie ? 'modifie' : `${source.type}:${source.type === 'oeuvre' ? source.id : source.nom}`;
+  $('supprimer').disabled = source?.type !== 'perso';
+}
+
+function charge(m, src, graine) {
+  modele = copie(m);
+  if (graine !== undefined) modele.graine = graine;
+  source = src;
+  $('graine').value = modele.graine ?? '';
+  const image = modele.image;
+  $('caseOriginal').classList.toggle('cache', !image);
+  if (image) $('original').src = `originaux/${image}`;
+  if (!image) $('voirOriginal').checked = false;
+  $('original').classList.toggle('cache', !$('voirOriginal').checked);
+  editeur.affiche(modele);
+  majListe();
+  dessine(); // tout de suite : un tableau qu'on ouvre doit apparaître sans attendre
+  planifie(true);
+}
+
+// --- rendu --------------------------------------------------------------------------------------------------------------
 
 let rendu;
 try {
   rendu = new RenduGL(toile);
 } catch (e) {
-  mesures.textContent = `Erreur : ${e.message}`;
-  throw e;
+  $('mesures').textContent = `Ce navigateur ne permet pas WebGL 2 : ${e.message}`;
+}
+
+function facteurResolution() {
+  return $('resolution').value === 'dpr' ? Math.min(devicePixelRatio || 1, 3) : 1;
 }
 
 function dessine() {
-  ecritAdresse();
-  const g = PREREGLAGES[$('oeuvre').value];
-  $('original').src = `originaux/${g.image}`;
-  $('cadreOriginal').classList.toggle('cache', !$('voirOriginal').checked);
-
-  const res = $('resolution').value;
-  const facteur = res === 'dpr' ? devicePixelRatio || 1 : Number(res);
-  const cote = Math.round(toile.clientWidth * facteur);
-  toile.width = toile.height = cote;
-
+  if (!rendu) return;
+  const cote = Math.max(16, Math.round(toile.clientWidth * facteurResolution()));
+  if (toile.width !== cote) toile.width = toile.height = cote;
   const t0 = performance.now();
-  const r = developpePourImage(g, { graine: graineDeTexte($('graine').value), largeur: cote, hauteur: cote });
+  let r, gram;
+  try {
+    gram = compile(modele);
+    r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 12e6 });
+  } catch (e) {
+    $('mesures').textContent = `Erreur : ${e.message}`;
+    return;
+  }
   const t1 = performance.now();
-  const fond = couleurDeFond(g.fond);
-  const m = rendu.dessine(r, hsbVersRgb(fond));
-  const total = performance.now() - t0;
-  mesures.textContent =
-    `${cote} × ${cote} px · ${r.nTours.toLocaleString('fr')} tours · ${m.instances.toLocaleString('fr')} formes dessinées` +
-    `${r.coupe ? ' (plafond atteint)' : ''}\n` +
-    `moteur ${(t1 - t0).toFixed(0)} ms · préparation ${m.msPrepa.toFixed(0)} ms · processeur graphique ${m.msGPU.toFixed(0)} ms` +
-    ` · total ${total.toFixed(0)} ms` +
-    (m.transparent ? `\ntransparences : formes triées par z, ${m.plages.toLocaleString('fr')} plages de dessin` : '');
-
-  // ?capture : remplace le canevas par une image de son contenu (les captures d'écran sans affichage ne voient pas WebGL)
+  const m = rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
+  $('mesures').textContent =
+    `${cote} × ${cote} px · ${r.nTours.toLocaleString('fr')} tours · ${m.instances.toLocaleString('fr')} formes` +
+    (r.coupe ? ' · PLAFOND ATTEINT : image incomplète (récursion trop longue ?)' : '') +
+    `\nmoteur ${(t1 - t0).toFixed(0)} ms · préparation ${m.msPrepa.toFixed(0)} ms · processeur graphique ${m.msGPU.toFixed(0)} ms` +
+    (m.transparent ? ' · transparences triées' : '');
+  // ?capture : montre le contenu du canevas dans une image (les captures d'écran sans affichage ne voient pas WebGL)
   if (location.search.includes('capture')) {
-    const img = new Image(); img.src = toile.toDataURL(); img.className = 'capture'; toile.replaceWith(img);
+    $('original').src = toile.toDataURL();
+    $('original').classList.remove('cache');
   }
 }
 
-$('oeuvre').addEventListener('change', () => { $('graine').value = PREREGLAGES[$('oeuvre').value].graine; dessine(); });
-$('graine').addEventListener('change', dessine);
-$('resolution').addEventListener('change', dessine);
-$('voirOriginal').addEventListener('change', dessine);
-$('hasard').addEventListener('click', () => { $('graine').value = Math.random().toString(36).slice(2, 8); dessine(); });
-addEventListener('hashchange', () => { litAdresse(); dessine(); });
+// Redessine au plus une fois par image d'écran ; l'adresse est mise à jour un peu après.
+let demande = 0, attenteAdresse;
+function planifie(immediat = false) {
+  if (!demande) demande = requestAnimationFrame(() => { demande = 0; dessine(); });
+  clearTimeout(attenteAdresse);
+  attenteAdresse = setTimeout(ecritAdresse, immediat ? 0 : 400);
+}
 
-let attente;
-addEventListener('resize', () => { clearTimeout(attente); attente = setTimeout(dessine, 300); });
+async function adresse() {
+  if (source?.type === 'oeuvre' && !estModifie()) {
+    return '#' + new URLSearchParams({ oeuvre: source.id, graine: modele.graine });
+  }
+  return '#t=' + (await encode(modele));
+}
+async function ecritAdresse() {
+  try { history.replaceState(null, '', await adresse()); } catch { /* adresse trop longue ou indisponible : sans gravité */ }
+}
 
+async function litAdresse() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get('t')) {
+    try {
+      const m = await decode(p.get('t'));
+      if (!m.tableau || !m.medaillon || !m.motifs || !m.tours) throw new Error('modèle incomplet');
+      charge(m, null);
+      return;
+    } catch (e) {
+      message(`Lien illisible (${e.message}) : œuvre par défaut.`, true);
+    }
+  }
+  const id = OEUVRES[p.get('oeuvre')] ? p.get('oeuvre') : '3174';
+  charge(OEUVRES[id], { type: 'oeuvre', id }, p.get('graine') ?? undefined);
+}
+
+// --- éditeur ------------------------------------------------------------------------------------------------------------
+
+const editeur = new Editeur($('editeur'), () => { majListe(); planifie(); });
+
+// --- barre --------------------------------------------------------------------------------------------------------------
+
+$('tableau').addEventListener('change', () => {
+  const [type, ...reste] = $('tableau').value.split(':');
+  const cle = reste.join(':');
+  if (type === 'oeuvre') charge(OEUVRES[cle], { type, id: cle });
+  else if (type === 'perso' && mesTableaux()[cle]) charge(mesTableaux()[cle], { type, nom: cle });
+});
+$('graine').addEventListener('change', () => { modele.graine = $('graine').value; majListe(); planifie(); });
+$('hasard').addEventListener('click', () => {
+  modele.graine = Math.random().toString(36).slice(2, 8);
+  $('graine').value = modele.graine;
+  planifie();
+});
+
+$('enregistrer').addEventListener('click', () => {
+  const propose = source?.type === 'perso' ? source.nom : `${modele.nom ?? 'Tableau'} (variante)`;
+  const nom = prompt('Nom du tableau (gardé dans ce navigateur) :', propose)?.trim();
+  if (!nom) return;
+  const mes = mesTableaux();
+  if (nom in mes && !(source?.type === 'perso' && source.nom === nom) && !confirm(`« ${nom} » existe déjà : le remplacer ?`)) return;
+  modele.nom = nom;
+  mes[nom] = copie(modele);
+  if (!ecrisStockage(CLE_MES_TABLEAUX, mes)) { message('Impossible d\'enregistrer dans ce navigateur : utilise le lien ou l\'export JSON.', true); return; }
+  source = { type: 'perso', nom };
+  remplisListe();
+  message(`Enregistré : « ${nom} ».`);
+});
+
+$('supprimer').addEventListener('click', () => {
+  if (source?.type !== 'perso' || !confirm(`Supprimer « ${source.nom} » de « Mes tableaux » ?`)) return;
+  const mes = mesTableaux();
+  delete mes[source.nom];
+  ecrisStockage(CLE_MES_TABLEAUX, mes);
+  source = null;
+  remplisListe();
+  message('Supprimé (le tableau reste affiché : on peut encore l\'enregistrer).');
+});
+
+$('lien').addEventListener('click', async () => {
+  await ecritAdresse();
+  try {
+    await navigator.clipboard.writeText(location.href);
+    message('Lien copié : il redonne exactement ce tableau.');
+  } catch {
+    message('Le lien est dans la barre d\'adresse.');
+  }
+});
+
+function telecharge(blob, nom) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nom;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+const nomFichier = () => `${(modele.nom ?? 'rosace').replace(/[^\p{L}\p{N}]+/gu, '-')}-${modele.graine ?? ''}`.replace(/-+$/, '');
+
+let renduExport;
+async function exportePNG(cote) {
+  document.querySelector('.menu').open = false;
+  message(`Calcul de l'image ${cote} px…`);
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const c = renduExport?.canvas ?? document.createElement('canvas');
+    if (!renduExport) renduExport = new RenduGL(c);
+    const gl = renduExport.gl, max = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+    cote = Math.min(cote, max);
+    c.width = c.height = cote;
+    const gram = compile(modele);
+    const r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 40e6 });
+    renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    if (!blob) throw new Error('image trop grande pour ce navigateur');
+    telecharge(blob, `${nomFichier()}-${cote}px.png`);
+    message(`Image ${cote} × ${cote} px enregistrée.`);
+  } catch (e) {
+    message(`Échec de l'export : ${e.message}`, true);
+  }
+}
+$('png2000').addEventListener('click', () => exportePNG(2000));
+$('png4000').addEventListener('click', () => exportePNG(4000));
+
+$('exporter').addEventListener('click', () => {
+  telecharge(new Blob([JSON.stringify(modele, null, 1)], { type: 'application/json' }), `${nomFichier()}.rosace.json`);
+});
+$('importer').addEventListener('change', async () => {
+  const f = $('importer').files[0];
+  $('importer').value = '';
+  if (!f) return;
+  try {
+    const m = JSON.parse(await f.text());
+    if (!m.tableau || !m.medaillon || !m.motifs || !m.tours) throw new Error('ce n\'est pas un tableau Rosace');
+    charge(m, null);
+    message(`Importé : « ${m.nom ?? f.name} ».`);
+  } catch (e) {
+    message(`Import impossible : ${e.message}`, true);
+  }
+});
+
+$('resolution').value = lisStockage(CLE_RESOLUTION, 'dpr');
+$('resolution').addEventListener('change', () => { ecrisStockage(CLE_RESOLUTION, $('resolution').value); planifie(); });
+
+$('voirOriginal').addEventListener('change', () => $('original').classList.toggle('cache', !$('voirOriginal').checked));
+
+addEventListener('hashchange', async () => {
+  if (location.hash !== (await adresse())) litAdresse();
+});
+let attenteTaille;
+addEventListener('resize', () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => planifie(), 200); });
+
+remplisListe();
 litAdresse();
-requestAnimationFrame(dessine);
