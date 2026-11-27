@@ -103,15 +103,21 @@ function facteurResolution() {
   return $('resolution').value === 'dpr' ? Math.min(devicePixelRatio || 1, 3) : 1;
 }
 
+// Rapport hauteur / largeur du tableau (1 : carré).
+const rapport = () => Math.max(0.1, Math.min(10, modele?.tableau.format || 1));
+
 function dessine() {
   if (!rendu) return;
-  const cote = Math.max(16, Math.round(toile.clientWidth * facteurResolution()));
-  if (toile.width !== cote) toile.width = toile.height = cote;
+  const cadre = toile.parentElement, f = rapport();
+  cadre.style.aspectRatio = `1 / ${f}`;
+  cadre.style.maxWidth = `calc((100vh - 150px) / ${f})`;
+  const L = Math.max(16, Math.round(toile.clientWidth * facteurResolution())), H = Math.max(16, Math.round(L * f));
+  if (toile.width !== L || toile.height !== H) { toile.width = L; toile.height = H; }
   const t0 = performance.now();
   let r, gram;
   try {
     gram = compile(modele);
-    r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 12e6 });
+    r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 12e6 });
   } catch (e) {
     $('mesures').textContent = `Erreur : ${e.message}`;
     return;
@@ -119,7 +125,7 @@ function dessine() {
   const t1 = performance.now();
   const m = rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
   $('mesures').textContent =
-    `${cote} × ${cote} px · ${r.nTours.toLocaleString('fr')} tours · ${m.instances.toLocaleString('fr')} formes` +
+    `${L} × ${H} px · ${r.nTours.toLocaleString('fr')} tours · ${m.instances.toLocaleString('fr')} formes` +
     (r.coupe ? ' · PLAFOND ATTEINT : image incomplète (récursion trop longue ?)' : '') +
     `\nmoteur ${(t1 - t0).toFixed(0)} ms · préparation ${m.msPrepa.toFixed(0)} ms · processeur graphique ${m.msGPU.toFixed(0)} ms` +
     (m.transparent ? ' · transparences triées' : '');
@@ -131,7 +137,7 @@ function dessine() {
       copie2d.id = 'capture';
       toile.after(copie2d);
     }
-    copie2d.width = copie2d.height = cote;
+    copie2d.width = L; copie2d.height = H;
     copie2d.getContext('2d').drawImage(toile, 0, 0); // synchrone, et un canevas 2D est vu par les captures
   }
 }
@@ -182,6 +188,7 @@ const galerie = new Galerie($('galerie'), {
   modele: () => modele,
   choisir: g => { modele.graine = g; $('graine').value = g; majListe(); planifie(); },
   change: () => { majListe(); planifie(); },
+  rapport,
 });
 $('boutonGalerie').addEventListener('click', () => galerie.bascule());
 
@@ -244,29 +251,34 @@ function telecharge(blob, nom) {
 const nomFichier = () => `${(modele.nom ?? 'rosace').replace(/[^\p{L}\p{N}]+/gu, '-')}-${modele.graine ?? ''}`.replace(/-+$/, '');
 
 let renduExport;
-async function exportePNG(cote) {
+// Export : `grand` est le plus grand côté en pixels (A4 à 300 dpi : 3508 ; A3 : 4961), l'autre suit le format du tableau.
+async function exportePNG(grand, nom = '') {
   document.querySelector('.menu').open = false;
-  message(`Calcul de l'image ${cote} px…`);
+  message(`Calcul de l'image ${grand} px…`);
   await new Promise(r => setTimeout(r, 30));
   try {
     const c = renduExport?.canvas ?? document.createElement('canvas');
     if (!renduExport) renduExport = new RenduGL(c);
     const gl = renduExport.gl, max = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
-    cote = Math.min(cote, max);
-    c.width = c.height = cote;
+    grand = Math.min(grand, max);
+    const f = rapport(), L = Math.round(f > 1 ? grand / f : grand), H = Math.round(f > 1 ? grand : grand * f);
+    c.width = L; c.height = H;
+    if (gl.drawingBufferWidth < L || gl.drawingBufferHeight < H) throw new Error('image trop grande pour ce navigateur');
     const gram = compile(modele);
-    const r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 40e6 });
+    const r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 40e6 });
     renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     if (!blob) throw new Error('image trop grande pour ce navigateur');
-    telecharge(blob, `${nomFichier()}-${cote}px.png`);
-    message(`Image ${cote} × ${cote} px enregistrée.`);
+    telecharge(blob, `${nomFichier()}-${nom || `${L}x${H}`}.png`);
+    message(`Image ${L} × ${H} px enregistrée${nom ? ` (${nom})` : ''}.`);
   } catch (e) {
     message(`Échec de l'export : ${e.message}`, true);
   }
 }
 $('png2000').addEventListener('click', () => exportePNG(2000));
 $('png4000').addEventListener('click', () => exportePNG(4000));
+$('pngA4').addEventListener('click', () => exportePNG(3508, 'A4-300dpi'));
+$('pngA3').addEventListener('click', () => exportePNG(4961, 'A3-300dpi'));
 
 $('exporter').addEventListener('click', () => {
   telecharge(new Blob([JSON.stringify(modele, null, 1)], { type: 'application/json' }), `${nomFichier()}.rosace.json`);

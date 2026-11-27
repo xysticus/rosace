@@ -34,8 +34,9 @@ montre l'exemple « Médaillons de glace » (une pièce de glace en dégradé, s
 
 Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
 dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;
-**Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **Plus** exporte une image PNG (2000 ou 4000 px) ou le
-tableau en JSON, et importe un JSON. **Galerie** montre le tableau avec d'autres graines, en vignettes : un clic prend la
+**Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **Plus** exporte une image PNG (2000 ou 4000 px, ou pour
+impression A4 ou A3 à 300 dpi) ou le tableau en JSON, et importe un JSON. Le tableau peut être carré, en 16:9, 4:3, A4/A3,
+en portrait ou en paysage (réglage « format » du panneau Tableau). **Galerie** montre le tableau avec d'autres graines, en vignettes : un clic prend la
 graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
 
 ## Comment c'est fait

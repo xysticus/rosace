@@ -235,7 +235,18 @@ export class Editeur {
       this.champ('colonnes', T, 'colonnes', { min: 1, max: 12, entier: true, borne: [1, 40] }),
       this.champ('pas de la grille', T, 'pas', { min: 0.5, max: 3, pas: 0.01, borne: [0.01, 100] }),
     ];
+    // format : rapport hauteur / largeur ; en composition libre, la zone de placement prend le même rapport
+    const FORMATS = [['1', 'carré'], ['0.5625', 'paysage 16:9'], ['1.7778', 'portrait 9:16'], ['0.75', 'paysage 4:3'],
+      ['1.3333', 'portrait 3:4'], ['1.4142', 'A4 ou A3, portrait'], ['0.7071', 'A4 ou A3, paysage']];
+    const fmt = { f: String(T.format ?? 1) };
+    if (!FORMATS.some(([v]) => v === fmt.f)) FORMATS.push([fmt.f, 'autre']);
+    const choixFormat = this.choix('format', FORMATS, fmt, 'f');
+    const suitFormat = () => { if (T.libre) T.libre.hauteur = Math.round(T.libre.largeur * (T.format ?? 1) * 100) / 100; };
+    choixFormat.querySelector('select').addEventListener('change', () => { T.format = Number(fmt.f); suitFormat(); this.structure(); });
     return h('div', {},
+      choixFormat,
+      this.champ('hauteur / largeur', T, 'format', { min: 0.25, max: 4, pas: 0.0001, borne: [0.1, 10], vide: '1 (carré)',
+        apres: () => { suitFormat(); clearTimeout(this.attenteFormat); this.attenteFormat = setTimeout(() => this.structure(), 600); } }),
       choixDisp, ...reglages,
       this.champ('marge', T, 'marge', { min: 0, max: 3, pas: 0.01, borne: [0, 100] }),
       h('div', { class: 'sous-titre' }, 'fond'),

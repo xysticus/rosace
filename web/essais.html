@@ -106,6 +106,9 @@ verifie('palette : deux couleurs', m.medaillon.palette.length === 2);
 const choixDisp = champ('disposition').querySelector('select');
 choixDisp.value = 'libre'; choixDisp.dispatchEvent(new Event('change'));
 verifie('composition libre', m.tableau.disposition === 'libre' && champ('médaillons'));
+const choixFormat = champ('format').querySelector('select');
+choixFormat.value = '0.5625'; choixFormat.dispatchEvent(new Event('change'));
+verifie('format 16:9 (la zone libre suit)', m.tableau.format === 0.5625 && Math.abs(m.tableau.libre.hauteur - m.tableau.libre.largeur * 0.5625) < 0.01);
 let rr;
 try { rr = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }
 verifie('la rosace éditée se développe', rr && rr.nTours > 0 && !rr.coupe);

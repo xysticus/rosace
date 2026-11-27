@@ -99,3 +99,4 @@ details.plie > summary { cursor: pointer; }
 .vignette canvas:hover { outline: 2px solid var(--accent); }
 .vignette.gardee canvas { border-color: var(--accent); border-width: 2px; }
 .vignette figcaption { display: flex; justify-content: space-between; align-items: center; font: 12px ui-monospace, monospace; color: var(--discret); }
+.toile-cadre img { object-fit: contain; }
