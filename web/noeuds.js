@@ -30,13 +30,16 @@ const REGLAGES = {
   ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
   dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3], epaisseur: ['épaisseur', 0.002, 0.3],
   ordre: ['ordre', 1, 24], axe: ['axe du miroir (°)', 0, 180],
-  a: ['maille : a', 0.2, 3], b: ['maille : b', 0.2, 3], angle: ['angle (°)', 30, 150], recadrer: ['recadrer (largeur ; 0 : auto)', 0, 20],
+  angle: ['angle (°)', 30, 150], recadrer: ['recadrer (largeur ; 0 : auto)', 0, 20],
 };
+// a et b désignent ailleurs l'opacité et la luminosité : pour le pavage, ce sont les côtés de la maille
+const REGLAGES_PAVAGE = { a: ['maille : a', 0.2, 3], b: ['maille : b', 0.2, 3] };
+const reglage = (type, cle) => ((type === 'pavage' || type === 'pavageTableau') && REGLAGES_PAVAGE[cle]) || REGLAGES[cle];
 const ENTIERS = new Set(['nombre', 'lignes', 'colonnes', 'ordre']);
 // le pas de Grille s'appelle aussi « pas »
 const libelle = (type, cle) => (type === 'grille' && cle === 'pas' ? 'pas de la grille' : type === 'sommets' && cle === 'rayon' ? 'rayon'
   : type === 'frise' && cle === 'pas' ? 'pas' : type === 'frise' && cle === 'largeur' ? 'largeur du cadre' : type === 'frise' && cle === 'hauteur' ? 'hauteur du cadre'
-  : type === 'calcul' ? cle : REGLAGES[cle]?.[0] ?? cle);
+  : type === 'calcul' ? cle : reglage(type, cle)?.[0] ?? cle);
 const estValeur = v => v === null || typeof v === 'number' || (v && typeof v === 'object' && (v.choix || v.hasard));
 
 function el(tag, attrs = {}, ...enfants) {
@@ -799,7 +802,7 @@ export class EditeurNoeuds {
     for (const [cle, v] of Object.entries(R)) {
       if (lies.has(cle)) { champs.push(el('div', { class: 'champ' }, el('span', {}, libelle(n.type, cle)), el('span', { class: 'aide' }, 'reliée à une valeur'))); continue; }
       if (estValeur(v)) {
-        const [, min, max] = REGLAGES[cle] ?? [cle, -10, 10];
+        const [, min, max] = reglage(n.type, cle) ?? [cle, -10, 10];
         champs.push(o.champ(libelle(n.type, cle), R, cle, { min, max, pas: ENTIERS.has(cle) ? 1 : 0.001, aleatoire: true,
           vide: cle === 'sy' ? 'comme x' : undefined }));
       } else if (cle === 'forme') {

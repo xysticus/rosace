@@ -221,6 +221,15 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
     verifie('graphe : clic dans la glissière', en.vue.y < y0);
     en.vue = { x: 0, y: 0, z: 1 }; en.appliqueVue();
   }
+  // les réglages de couleur portent leur nom (et non celui des côtés de la maille du pavage)
+  {
+    const idTour = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'tour');
+    const bAvant = G.noeuds[idTour].reglages.b;
+    G.noeuds[idTour].reglages.b = 0.3; en.dessine();
+    const noms = [...zone.querySelectorAll(`.noeud[data-noeud="${idTour}"] .cle`)].map(e => e.textContent);
+    verifie('graphe : « luminosité » dans une boîte Tour', noms.includes('luminosité') && !noms.some(t => t.startsWith('maille')));
+    G.noeuds[idTour].reglages.b = bAvant; en.dessine();
+  }
   const idNombre = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'nombre');
   en.relie(idNombre, idEmp, 'motifs');
   verifie('graphe : type incompatible refusé', !G.liens.some(l => l.de === idNombre && l.vers === idEmp));
@@ -408,7 +417,7 @@ if (location.search.includes('dialogue')) demande({ titre: 'Modifications non en
   message: 'Le tableau affiché a des modifications qui ne sont enregistrées nulle part. En ouvrant un autre tableau, elles seront perdues.',
   nePlusDemander: true, boutons: [{ valeur: 'e', texte: 'Enregistrer d\'abord' }, { valeur: 'p', texte: 'Perdre les modifications' },
     { valeur: null, texte: 'Annuler', principal: true }] });
-document.getElementById('resultat').textContent = `${echecs ? echecs + ' ÉCHEC(S)' : 'TOUT VA BIEN'}\n\n${lignes.join('\n')}`;
+document.getElementById('resultat').textContent = `${echecs ? echecs + ' ÉCHEC(S)' : 'TOUT VA BIEN'}\n\n${[...lignes.filter(l => l.startsWith('ÉCHEC')), ...lignes.filter(l => !l.startsWith('ÉCHEC'))].join('\n')}`;
 </script>
 </body>
 </html>
