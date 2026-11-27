@@ -132,9 +132,47 @@ function pavageEtFrise() {
   return c.graphe;
 }
 
+// --- succulentes vues de dessus : des couronnes de feuilles charnues, de plus en plus petites, décalées d'un demi-pas -----------
+
+function succulentes() {
+  const c = constructeur();
+  // feuille charnue en spatule, base à gauche (x = 0), pointe à droite (x = 100) ; redessinée en s'éclaircissant : elle paraît bombée
+  const svg = 'M 0 0 C 8 -10 40 -27 70 -25 C 87 -23 96 -10 100 0 C 96 10 87 23 70 25 C 40 27 8 10 0 0 Z';
+  const feuille = c.b('chemin', { svg, raison: 0.87, z: 0.001, b: 0.065, sat: -0.035 }, {}, [40, 60]);
+  // ombre portée : la même feuille, sombre, un peu plus grande, juste sous la couronne
+  const ombre = c.b('transformer', { x: 0.02, s: 1.06, z: -0.3, b: -0.75, sat: -0.3 }, { motif: feuille }, [300, 220]);
+  const charnue = c.b('empiler', {}, { motifs: [ombre, feuille] }, [540, 140]);
+  // densité, tirée une fois par plante : nombre de feuilles par couronne et resserrement des couronnes
+  const nb = c.b('nombre', { valeur: { choix: [5, 6, 7, 8, 9, 11, 13] }, fige: true }, {}, [540, 480]);
+  const raison = c.b('nombre', { valeur: { hasard: [0.74, 0.88] }, fige: true }, {}, [540, 620]);
+  const pas = c.b('calcul', { op: 'div', a: 360 }, { 'reglage:b': nb }, [780, 480]);
+  const demiPas = c.b('calcul', { op: 'div', a: 180 }, { 'reglage:b': nb }, [780, 620]);
+  const largeur = c.b('calcul', { op: 'div', a: 6.2 }, { 'reglage:b': nb }, [780, 340]); // plus fines quand elles sont nombreuses
+  const pose = c.b('transformer', { x: 0.47, s: { hasard: [0.88, 1] }, r: { hasard: [-5, 5] }, h: { hasard: [-6, 6] } },
+    { motif: charnue, 'reglage:sy': largeur }, [1020, 140]);
+  const couronne = c.b('cercle', { nombre: 6, pas: 60 }, { motif: pose, 'reglage:nombre': nb, 'reglage:pas': pas }, [1260, 140]);
+  const rec = c.b('recursion', {}, {}, [1740, 300]);
+  const suite = c.b('suite', { recursion: rec }, {}, [1020, 760]);
+  // la couronne suivante : plus petite, décalée d'un demi-pas, au-dessus, un peu plus claire et plus jaune vers le cœur
+  const suivante = c.b('transformer', { z: 1, b: 0.035, h: { hasard: [-5, 2] }, r: { hasard: [-4, 4] } },
+    { motif: suite, 'reglage:s': raison, 'reglage:r': demiPas }, [1260, 760]);
+  c.lie(c.b('empiler', {}, { motifs: [couronne, suivante] }, [1500, 300]), rec, 'corps');
+  const palette = [
+    { nom: 'vert', h: { hasard: [95, 125] }, sat: { hasard: [0.35, 0.55] }, b: 0.5, a: 1, poids: 3 },
+    { nom: 'bleu glauque', h: { hasard: [170, 200] }, sat: { hasard: [0.2, 0.35] }, b: 0.55, a: 1, poids: 2 },
+    { nom: 'bleu', h: { hasard: [195, 215] }, sat: { hasard: [0.25, 0.4] }, b: 0.5, a: 1, poids: 1 },
+    { nom: 'jaune pâle', h: { hasard: [55, 75] }, sat: { hasard: [0.25, 0.4] }, b: 0.68, a: 1, poids: 2 },
+  ];
+  const med = c.b('medaillon', { rotation: { hasard: [0, 360] }, palette, couleur: { h: 110, sat: 0.45, b: 0.5, a: 1 } }, { motif: rec }, [1980, 300]);
+  c.sortie(c.b('libre', { nombre: 34, tailleMin: 0.45, tailleMax: 1.5, largeur: 12, hauteur: 12, ecart: 1, rayon: 1, marge: 0.2,
+    fond: { h: 30, sat: 0.3, b: 0.16 } }, { medaillon: med }, [2220, 300]));
+  return c.graphe;
+}
+
 export const EXEMPLES_NOEUDS = {
   pavageNoeuds: { nom: 'Pavage et frise (nœuds)', exemple: true, graine: 'pavage', graphe: pavageEtFrise() },
   cheminsNoeuds: { nom: 'Chemins (nœuds)', exemple: true, graine: 'chemins', graphe: chemins() },
   fleurNoeuds: { nom: 'Fleur (nœuds)', exemple: true, graine: 'fleur', graphe: fleur() },
   floconsNoeuds: { nom: 'Flocons alignés (nœuds)', exemple: true, graine: '3174', graphe: floconsAlignes() },
+  succulentesNoeuds: { nom: 'Succulentes (nœuds)', exemple: true, graine: 'succulentes', graphe: succulentes() },
 };
