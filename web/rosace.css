@@ -84,3 +84,7 @@ button.discret { border-color: transparent; background: none; color: var(--accen
 }
 .champ.tire input[type=range] { display: none; }
 .champ.tire .valeur { grid-column: 2 / 4; }
+.case-champ input[type=checkbox] { justify-self: start; width: 20px; height: 20px; accent-color: var(--accent); }
+.poids-formes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.poids-formes .champ.compact > span { display: block; font-size: 0.8em; color: var(--discret); }
+details.plie > summary { cursor: pointer; }

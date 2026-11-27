@@ -24,6 +24,13 @@ des ramifications par paires symétriques, sur un ou plusieurs niveaux ; nombre,
 peuvent être tirés au sort, et chaque segment est dessiné par une tour. Il reprend le flocon des vitres du tableau « hiver »
 d'un autre projet (polyèdres).
 
+Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
+(disques, anneaux, pétales pleins ou évidés de cinq formes, perles, satellites qui sont eux-mêmes des rosaces, reliés par des
+rayons, rosace au centre, arcs traversants coupés au cerclage, anneaux de pétales tordus d'un anneau au suivant). Chaque couche
+a sa probabilité d'être dessinée, son relief et sa couleur. Une **palette** fait tirer à chaque médaillon une de ses couleurs, et
+la **composition libre** pose des médaillons de tailles diverses au hasard, sans qu'ils se chevauchent. C'est la version à plat
+des médaillons 3D d'un autre projet (pierre, verre et pétales).
+
 Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
 dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;
 **Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **Plus** exporte une image PNG (2000 ou 4000 px) ou le

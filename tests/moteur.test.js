@@ -1,7 +1,7 @@
 // Tests du moteur : node --test (depuis la racine du dépôt)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { developpe, developpePourImage, graineDeTexte, analyse, ajuste, couleurDeFond } from '../web/moteur.js';
+import { developpe, developpePourImage, graineDeTexte, analyse, ajuste, couleurDeFond, TAILLE_TOUR } from '../web/moteur.js';
 import { OEUVRES, compile } from '../web/modele.js';
 import { lisValeur, ecrisValeur } from '../web/valeurs.js';
 import { encode, decode } from '../web/partage.js';
@@ -47,7 +47,7 @@ test('le hasard ne dépend pas de la résolution', () => {
   const g = PREREGLAGES['3174'], graine = graineDeTexte('3174');
   const cle = r => {
     const s = new Set();
-    for (let i = 0; i < r.nTours; i++) s.add(Array.from(r.tours.subarray(i * 28, i * 28 + 6), x => x.toFixed(5)).join(','));
+    for (let i = 0; i < r.nTours; i++) s.add(Array.from(r.tours.subarray(i * TAILLE_TOUR, i * TAILLE_TOUR + 6), x => x.toFixed(5)).join(','));
     return s;
   };
   const grossier = cle(developpe(g, { graine, seuil: 0.05 })), fin = cle(developpe(g, { graine, seuil: 0.002 }));
@@ -95,7 +95,7 @@ test('flocon à branches : six bras identiques (même graine), ramifications en 
   for (const graine of [1, 2, 3]) {
     const r = developpe(compile(m), { graine, seuil: 0.001 });
     assert.equal(r.nTours % 6, 0);
-    const k = r.nTours / 6, cle = i => `${r.tours[i * 28 + 24]}/${r.tours[i * 28 + 26].toFixed(5)}`;
+    const k = r.nTours / 6, cle = i => `${r.tours[i * TAILLE_TOUR + 24]}/${r.tours[i * TAILLE_TOUR + 26].toFixed(5)}`;
     for (let bras = 1; bras < 6; bras++) for (let i = 0; i < k; i++) assert.equal(cle(bras * k + i), cle(i));
   }
 });
@@ -112,4 +112,33 @@ test('changer de type de médaillon, et revenir', async () => {
   const f = structuredClone(EXEMPLES.flocon);
   changeType(f, 'couronnes');
   assert.ok(developpePourImage(compile(f), { graine: 1, largeur: 300, hauteur: 300 }).nTours > 0);
+});
+
+test('rosaces : les exemples se développent, sans plafond', async () => {
+  const { EXEMPLES } = await import('../web/modele.js');
+  for (const id of ['pierre', 'petales']) {
+    const m = EXEMPLES[id];
+    const r = developpePourImage(compile(m), { graine: graineDeTexte(m.graine), largeur: 600, hauteur: 600 });
+    assert.ok(r.nTours > 1000 && !r.coupe, id);
+    assert.equal(compile(m).regles.medaillon.length, m.medaillon.palette.length, 'une version par couleur de la palette');
+  }
+});
+
+test('composition libre : aucun chevauchement, et la graine décide', async () => {
+  const { placementsLibres, EXEMPLES } = await import('../web/modele.js');
+  const L = EXEMPLES.pierre.tableau.libre;
+  const a = placementsLibres(L, 'x'), b = placementsLibres(L, 'x'), c = placementsLibres(L, 'y');
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  assert.ok(a.length >= L.nombre * 0.8);
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < i; j++) {
+    assert.ok(Math.hypot(a[i][0] - a[j][0], a[i][1] - a[j][1]) > L.ecart * L.rayon * (a[i][2] + a[j][2]) - 1e-9);
+  }
+});
+
+test('arcs : la part de l\'anneau dans le disque limite', () => {
+  // anneau de rayon médian 0,5 centré à 0,5 : coupé par le cercle de rayon 0,5 → cos φ ≤ (0,25 - 0,25 - 0,25) / 0,5 = -0,5
+  const gram = { depart: 'A', regles: { A: [{ vars: { K: -0.5 }, appels: [{ forme: 'ARC', alpha: { fois: [Math.PI / 180, { plus: [180, { fois: [-1, { acos: { var: 'K' } }] }] }] } }] }] } };
+  const r = developpe(gram, { graine: 1, seuil: 0.01 });
+  assert.ok(Math.abs(r.tours[28] - Math.PI / 3) < 1e-6); // 180° - 120° = 60°
 });

@@ -9,11 +9,38 @@
 // C'est exact pour les formes opaques. Dès qu'une forme est transparente, le tampon de profondeur ne convient plus (une forme
 // presque transparente cacherait celles de z inférieur dessinées après elle) : on trie alors toutes les instances.
 
-import { TAILLE_TOUR, FORMES } from './moteur.js';
+import { TAILLE_TOUR, FORMES, ANNULAIRES } from './moteur.js';
 
 const LARGEUR_TEX = 2048; // texels par ligne
 const TEXELS_TOUR = TAILLE_TOUR / 4;
 const COTES_CERCLE = 40;
+const SEGMENTS_ANNEAU = 72;
+const MAX_GABARIT = 96; // sommets (triangles) d'un gabarit de forme
+
+// Gabarits des formes 3 à 7, dans le carré unité, en éventail de triangles depuis l'origine (formes étoilées par rapport à elle).
+function eventail(contour) {
+  const t = [];
+  for (let i = 0; i < contour.length; i++) t.push(0, 0, ...contour[i], ...contour[(i + 1) % contour.length]);
+  return new Float32Array(t);
+}
+export const GABARITS = (() => {
+  const petale = [], goutte = [];
+  const N = 15, Rc = 0.625; // pétale : deux arcs de cercle (vesica de largeur moitié de sa longueur), étiré au carré unité
+  for (let i = 0; i <= N; i++) { const x = -0.5 + i / N; petale.push([x, 2 * (Math.sqrt(Rc * Rc - x * x) - (Rc - 0.25))]); }
+  for (let i = N - 1; i > 0; i--) { const [x, y] = petale[i]; petale.push([x, -y]); }
+  for (let i = 0; i < 2 * N; i++) { // goutte : x = -cos t, y = sin t · sin(t/2), pointe vers -x
+    const t = (2 * Math.PI * i) / (2 * N);
+    goutte.push([-0.5 * Math.cos(t), (0.5 / 0.7698) * Math.sin(t) * Math.sin(t / 2)]);
+  }
+  return {
+    [FORMES.PETALE]: eventail(petale),
+    [FORMES.GOUTTE]: eventail(goutte),
+    [FORMES.LOSANGE]: eventail([[-0.5, 0], [0, -0.5], [0.5, 0], [0, 0.5]]),
+    [FORMES.EVENTAIL]: eventail([[-0.5, -0.18], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.18]]),
+    [FORMES.LANCE]: eventail([[-0.5, -0.5], [0.5, 0], [-0.5, 0.5]]),
+  };
+})();
+for (const g of Object.values(GABARITS)) if (g.length / 2 > MAX_GABARIT) throw new Error('gabarit trop long');
 const PAQUET = 1 << 18; // instances par appel de dessin (évite les très longs appels, mal tolérés sur téléphone)
 
 const VS = `#version 300 es
@@ -24,6 +51,7 @@ uniform sampler2D uTours;
 uniform vec4 uVue;      // centre (x, y), échelle vers l'espace de découpe (x, y)
 uniform vec2 uZ;        // zmax, 1 / (zmax - zmin + 1)
 uniform int uForme;
+uniform vec2 uGab[${MAX_GABARIT}];
 in uvec2 aInst;         // tour, étage
 out vec4 vCouleur;
 
@@ -38,6 +66,7 @@ vec3 hsb(float h, float s, float v) {
   return v - v * s * clamp(min(k, 4.0 - k), 0.0, 1.0);
 }
 vec2 sommet(int v) {
+  if (uForme >= ${FORMES.PETALE} && uForme <= ${FORMES.LANCE}) return uGab[v];
   if (uForme == ${FORMES.TRIANGLE}) {
     float a = radians(90.0 + 120.0 * float(v));
     return vec2(cos(a), sin(a)) / sqrt(3.0);
@@ -55,12 +84,25 @@ vec2 sommet(int v) {
 void main() {
   int t = int(aInst.x);
   float k = float(aInst.y);
-  vec4 t0 = lit(t, 0), t1 = lit(t, 1), t2 = lit(t, 2), t3 = lit(t, 3), t4 = lit(t, 4), t5 = lit(t, 5);
-  vec2 p = sommet(gl_VertexID);
+  vec4 t0 = lit(t, 0), t1 = lit(t, 1), t2 = lit(t, 2), t3 = lit(t, 3), t4 = lit(t, 4), t5 = lit(t, 5), t6 = lit(t, 6), t7 = lit(t, 7);
+  vec2 p;
+  float e = pow(t3.x, k), a = t3.y * k;
+  if (uForme == ${FORMES.ANNEAU} || uForme == ${FORMES.ARC}) {
+    // anneau ou arc : quadrilatères successifs ; une tour l'amincit vers sa ligne médiane (relief)
+    int seg = gl_VertexID / 6, c = gl_VertexID - seg * 6;
+    int ds = (c == 2 || c == 4 || c == 5) ? 1 : 0;
+    bool ext = (c == 0 || c == 2 || c == 5);
+    float ri = 0.5 * t6.w, milieu = 0.25 + 0.5 * ri, demi = (0.5 - ri) * 0.5 * e;
+    float a0 = uForme == ${FORMES.ARC} ? -t7.x : 0.0, a1 = uForme == ${FORMES.ARC} ? t7.x : 6.28318530718;
+    float ang = a0 + (a1 - a0) * float(seg + ds) / float(${SEGMENTS_ANNEAU});
+    p = (ext ? milieu + demi : milieu - demi) * vec2(cos(ang), sin(ang));
+    e = 1.0;
+  } else {
+    p = sommet(gl_VertexID);
+  }
   // P
   p = vec2(t1.z * p.x + t2.x * p.y + t2.z, t1.w * p.x + t2.y * p.y + t2.w);
   // Tᵏ
-  float e = pow(t3.x, k), a = t3.y * k;
   p = e * vec2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y);
   // M
   p = vec2(t0.x * p.x + t0.z * p.y + t1.x, t0.y * p.x + t0.w * p.y + t1.y);
@@ -95,7 +137,7 @@ export class RenduGL {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
-    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab'].map(n => [n, gl.getUniformLocation(prog, n)]));
     this.tex = gl.createTexture();
     this.vao = gl.createVertexArray();
   }
@@ -129,7 +171,7 @@ export class RenduGL {
     const inst = new Uint32Array(2 * total), plages = [];
     if (!transparent) {
       let p = 0;
-      for (const f of [FORMES.SQUARE, FORMES.TRIANGLE, FORMES.CIRCLE]) {
+      for (const f of Object.values(FORMES)) {
         const debut = p / 2;
         for (let t = 0; t < r.nTours; t++) {
           const o = t * TAILLE_TOUR;
@@ -182,8 +224,11 @@ export class RenduGL {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
     const sommets = { [FORMES.TRIANGLE]: 3, [FORMES.SQUARE]: 6, [FORMES.CIRCLE]: 3 * COTES_CERCLE };
+    for (const f of ANNULAIRES) sommets[f] = 6 * SEGMENTS_ANNEAU;
+    for (const [f, g] of Object.entries(GABARITS)) sommets[f] = g.length / 2;
     for (const { forme, debut, n } of plages) {
       gl.uniform1i(this.u.uForme, forme);
+      if (GABARITS[forme]) gl.uniform2fv(this.u.uGab, GABARITS[forme]);
       for (let d = 0; d < n; d += PAQUET) {
         gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 0, (debut + d) * 8);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, sommets[forme], Math.min(PAQUET, n - d));

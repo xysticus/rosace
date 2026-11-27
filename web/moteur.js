@@ -19,20 +19,33 @@
 //            repete : { n, t, memeGraine } : n copies, la i-ème avec l'ajustement t appliqué i fois (« 4*{y 1.2} » ou
 //                     « loop 4 [y 1.2] ») ; memeGraine : toutes les copies ont la même graine, donc les mêmes tirages
 //                     (des copies identiques : les six bras d'un flocon),
-//            params : { nom: valeur } transmis à la règle appelée, qui les lit comme des variables (CFDG 3 : shape f(x))
-//   valeurs : nombre, { choix: [...] }, { hasard: [min, max] }, { var: "nom" }, { plus: [...] }, { fois: [...] }
+//            params : { nom: valeur } transmis à la règle appelée, qui les lit comme des variables (CFDG 3 : shape f(x)) ;
+//                     pour une tour d'anneau ou d'arc, params q et alpha donnent la forme (voir FORMES),
+//            si : valeur ; l'appel n'a lieu que si elle est > 0,
+//            t peut aussi être une liste d'ajustements, appliqués l'un après l'autre (CFDG : [[ ]]),
+//            regle peut être { choix: [noms] } (une règle au hasard)
+//   valeurs : nombre, { choix: [...] }, { hasard: [min, max] }, { var: "nom" }, { plus: [...] }, { fois: [...] },
+//             { div: [a, b] }, { min: [...] }, { max: [...] }, { arrondi: v }, { mod: [a, b] }, { sin | cos: degrés },
+//             { acos: x } (en degrés)
+//   couleurs absolues (pour peindre de la couleur du fond, par exemple) : hx, satx, bx, ax dans t
 
-export const FORMES = { TRIANGLE: 0, CIRCLE: 1, SQUARE: 2 };
+// Les formes, toutes dans le carré unité centré sur l'origine. Pétale (deux arcs, pointu aux deux bouts), goutte (pointue vers
+// -x, ronde vers +x), losange, éventail (étroit vers -x), lance (base à -x, pointe à +x) : gabarits de rendu_gl.js.
+// Anneau : rayon extérieur 0,5, intérieur 0,5 q ; arc : portion d'anneau de -alpha à +alpha (radians) autour de l'axe x.
+// Pour ces deux-là, une tour amincit l'anneau vers sa ligne médiane au lieu de le rétrécir (relief).
+export const FORMES = { TRIANGLE: 0, CIRCLE: 1, SQUARE: 2, PETALE: 3, GOUTTE: 4, LOSANGE: 5, EVENTAIL: 6, LANCE: 7, ANNEAU: 8, ARC: 9 };
+export const ANNULAIRES = new Set([FORMES.ANNEAU, FORMES.ARC]);
 
-// Nombre de flottants par tour dans le tableau de sortie (7 texels RGBA, lus par rendu_gl.js).
-export const TAILLE_TOUR = 28;
+// Nombre de flottants par tour dans le tableau de sortie (8 texels RGBA, lus par rendu_gl.js).
+export const TAILLE_TOUR = 32;
 // Disposition :
 //  0- 5  M : matrice affine de l'appel (a b c d e f : x' = a x + c y + e, y' = b x + d y + f)
 //  6-11  P : matrice propre de la primitive dans la règle de la tour
 // 12-15  s, θ (radians), z0, dz
 // 16-19  couleur de départ h (degrés), sat, b, alpha
 // 20-23  dérive de couleur par étage dh, dsat, db, dalpha
-// 24-27  n (étages), forme, taille de départ (unités), réservé
+// 24-27  n (étages), forme, taille de départ (unités), q (anneau, arc)
+// 28-31  alpha (arc), réservés
 
 export const ETAGES_MAX = 4095;
 
@@ -63,7 +76,7 @@ function tireur(graine) {
 // Valeurs : nombre, ou { choix: [...] } (un au hasard), { hasard: [min, max] }, { var: "nom" }, { plus: [v, ...] }, { fois: [v, ...] }
 
 function evalue(v, tire, vars) {
-  if (typeof v === 'number') return v;
+  if (typeof v === 'number' || typeof v === 'string') return v;
   if (Array.isArray(v)) return v.map(x => evalue(x, tire, vars));
   if (v.choix) return evalue(v.choix[Math.floor(tire() * v.choix.length)], tire, vars);
   if (v.hasard) { const [a, b] = v.hasard; return a + (b - a) * tire(); }
@@ -73,6 +86,14 @@ function evalue(v, tire, vars) {
   }
   if (v.plus) return v.plus.reduce((s, x) => s + evalue(x, tire, vars), 0);
   if (v.fois) return v.fois.reduce((s, x) => s * evalue(x, tire, vars), 1);
+  if (v.div) { const [a, b] = v.div.map(x => evalue(x, tire, vars)); return b ? a / b : 0; }
+  if (v.min) return Math.min(...v.min.map(x => evalue(x, tire, vars)));
+  if (v.max) return Math.max(...v.max.map(x => evalue(x, tire, vars)));
+  if (v.arrondi !== undefined) return Math.round(evalue(v.arrondi, tire, vars));
+  if (v.sin !== undefined) return Math.sin(evalue(v.sin, tire, vars) * RAD);
+  if (v.cos !== undefined) return Math.cos(evalue(v.cos, tire, vars) * RAD);
+  if (v.acos !== undefined) return Math.acos(Math.max(-1, Math.min(1, evalue(v.acos, tire, vars)))) / RAD;
+  if (v.mod) { const [a, b] = v.mod.map(x => evalue(x, tire, vars)); return b ? ((a % b) + b) % b : 0; }
   throw new Error(`valeur incomprise : ${JSON.stringify(v)}`);
 }
 const estConstante = v => typeof v === 'number' || (Array.isArray(v) && v.every(x => typeof x === 'number'));
@@ -108,15 +129,15 @@ function ajustement(t) {
     const c = Math.cos(2 * t.f * RAD), s = Math.sin(2 * t.f * RAD);
     m = compose(m, [c, s, s, -c, 0, 0]);
   }
-  return { m, z: t.z || 0, h: t.h || 0, sat: t.sat || 0, b: t.b || 0, a: t.a || 0 };
+  return { m, z: t.z || 0, h: t.h || 0, sat: t.sat || 0, b: t.b || 0, a: t.a || 0, hx: t.hx, satx: t.satx, bx: t.bx, ax: t.ax };
 }
 
 // Ajustement relatif de CFDG : vers 1 si d > 0, vers 0 si d < 0, d'une fraction |d| de la distance restante.
 export const ajuste = (v, d) => (d > 0 ? v + d * (1 - v) : v + d * v);
 function ajusteCouleur(c, aj) {
   return {
-    h: (((c.h + aj.h) % 360) + 360) % 360,
-    sat: ajuste(c.sat, aj.sat), b: ajuste(c.b, aj.b), a: ajuste(c.a, aj.a),
+    h: aj.hx ?? (((c.h + aj.h) % 360) + 360) % 360,
+    sat: aj.satx ?? ajuste(c.sat, aj.sat), b: aj.bx ?? ajuste(c.b, aj.b), a: aj.ax ?? ajuste(c.a, aj.a),
   };
 }
 // Couleur de départ de CFDG : noir opaque. Fond par défaut : blanc.
@@ -144,7 +165,8 @@ export function analyse(gram) {
     const v = versions[0];
     if (v.vars || v.appels.length !== 2) continue;
     const prim = v.appels.find(a => a.forme), soi = v.appels.find(a => a.regle === nom);
-    if (!prim || !soi || prim.repete || soi.repete) continue;
+    if (!prim || !soi || prim.repete || soi.repete || prim.si !== undefined || soi.si !== undefined) continue;
+    if (Array.isArray(prim.t) || Array.isArray(soi.t) || typeof soi.regle !== 'string') continue;
     const tp = prim.t || {}, ts = soi.t || {};
     if (!Object.keys(ts).every(k => CLES_PAS.has(k) && estConstante(ts[k]) && !Array.isArray(ts[k]))) continue;
     if (!Object.keys(tp).every(k => CLES_PRIM.has(k) && estConstante(tp[k]))) continue;
@@ -154,6 +176,7 @@ export function analyse(gram) {
       forme: FORMES[prim.forme], P: ajustement(tp).m, zP: tp.z || 0,
       s, theta: (ts.r || 0) * RAD, dz: ts.z || 0,
       dh: ts.h || 0, dsat: ts.sat || 0, db: ts.b || 0, da: ts.a || 0,
+      q: typeof prim.q === 'number' ? prim.q : 0.8, alpha: typeof prim.alpha === 'number' ? prim.alpha : Math.PI,
     };
   }
   return tours;
@@ -166,7 +189,7 @@ const taille = m => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
 
 class Sortie {
   constructor() { this.buf = new Float32Array(TAILLE_TOUR * 4096); this.n = 0; this.nPrims = 0; }
-  ajoute(M, P, s, theta, z0, dz, c, dh, dsat, db, da, n, forme) {
+  ajoute(M, P, s, theta, z0, dz, c, dh, dsat, db, da, n, forme, q = 0, alpha = 0) {
     if (this.n * TAILLE_TOUR >= this.buf.length) {
       const b = new Float32Array(this.buf.length * 2); b.set(this.buf); this.buf = b;
     }
@@ -175,7 +198,8 @@ class Sortie {
     b[o + 12] = s; b[o + 13] = theta; b[o + 14] = z0; b[o + 15] = dz;
     b[o + 16] = c.h; b[o + 17] = c.sat; b[o + 18] = c.b; b[o + 19] = c.a;
     b[o + 20] = dh; b[o + 21] = dsat; b[o + 22] = db; b[o + 23] = da;
-    b[o + 24] = n; b[o + 25] = forme; b[o + 26] = taille(compose(M, P)); b[o + 27] = 0;
+    b[o + 24] = n; b[o + 25] = forme; b[o + 26] = taille(compose(M, P)); b[o + 27] = q;
+    b[o + 28] = alpha; b[o + 29] = 0; b[o + 30] = 0; b[o + 31] = 0;
     this.n++; this.nPrims += n;
   }
 }
@@ -192,11 +216,13 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     const nd = pile.pop();
     const tour = tours[nd.regle];
     if (tour) { // la tour entière en un enregistrement
-      const t0 = taille(nd.M);
+      const q = nd.p?.q ?? tour.q, alpha = nd.p?.alpha ?? tour.alpha;
+      // un anneau s'amincit : c'est sa largeur (et non son rayon) qui fixe le nombre d'étages
+      const t0 = taille(nd.M) * (ANNULAIRES.has(tour.forme) ? Math.max(1e-6, 1 - q) : 1); // CFDG : taille de l'appel
       let n = Math.floor((logSeuil - Math.log(t0)) / Math.log(tour.s)) + 1;
       n = Math.max(1, Math.min(n, ETAGES_MAX));
       sortie.ajoute(nd.M, tour.P, tour.s, tour.theta, nd.z + tour.zP, tour.dz, nd.c,
-        tour.dh, tour.dsat, tour.db, tour.da, n, tour.forme);
+        tour.dh, tour.dsat, tour.db, tour.da, n, tour.forme, q, alpha);
       if (sortie.nPrims > maxPrims) { coupe = true; break; }
       continue;
     }
@@ -217,21 +243,25 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     const enfants = [];
     let rang = 0;
     for (const ap of v.appels) {
-      const n = ap.repete ? evalue(ap.repete.n, tire, vars) : 1;
+      if (ap.si !== undefined && !(evalue(ap.si, tire, vars) > 0)) continue;
+      const n = ap.repete ? Math.max(0, Math.round(evalue(ap.repete.n, tire, vars))) : 1;
       let Mr = IDENTITE, zr = 0, cRep = null;
       if (ap.repete) cRep = ajustement(evalueT(ap.repete.t || {}, tire, vars));
       let cBase = nd.c;
       const rangCommun = ap.repete?.memeGraine ? rang++ : -1;
       for (let i = 0; i < n; i++) {
-        const aj = ajustement(evalueT(ap.t || {}, tire, vars)); // réévalué à chaque tour de boucle, comme CFDG
-        const M = compose(compose(nd.M, Mr), aj.m);
-        const c = ajusteCouleur(cBase, aj);
-        const z = nd.z + zr + aj.z;
+        // réévalués à chaque tour de boucle, comme CFDG ; une liste d'ajustements s'applique dans l'ordre
+        const ajs = (Array.isArray(ap.t) ? ap.t : [ap.t || {}]).map(t => ajustement(evalueT(t, tire, vars)));
+        let M = compose(nd.M, Mr), c = cBase, z = nd.z + zr;
+        for (const aj of ajs) { M = compose(M, aj.m); c = ajusteCouleur(c, aj); z += aj.z; }
         const g = combine(nd.g, rangCommun >= 0 ? rangCommun : rang++);
         if (ap.forme) {
-          sortie.ajoute(M, IDENTITE, 1, 0, z, 0, c, 0, 0, 0, 0, 1, FORMES[ap.forme]);
+          const f = FORMES[ap.forme];
+          sortie.ajoute(M, IDENTITE, 1, 0, z, 0, c, 0, 0, 0, 0, 1, f,
+            ap.q === undefined ? 0.8 : evalue(ap.q, tire, vars), ap.alpha === undefined ? Math.PI : evalue(ap.alpha, tire, vars));
         } else if (taille(M) >= seuil) {
-          enfants.push({ regle: ap.regle, M, c, z, g, p: ap.params ? evalueT(ap.params, tire, vars) : null });
+          const regle = typeof ap.regle === 'string' ? ap.regle : evalue(ap.regle, tire, vars);
+          enfants.push({ regle, M, c, z, g, p: ap.params ? evalueT(ap.params, tire, vars) : null });
         }
         if (cRep) { Mr = compose(Mr, cRep.m); cBase = ajusteCouleur(cBase, cRep); zr += cRep.z; }
       }
@@ -250,12 +280,12 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     const o = i * TAILLE_TOUR;
     const m = compose(Array.from(b.subarray(o, o + 6)), Array.from(b.subarray(o + 6, o + 12)));
     const forme = b[o + 25];
-    if (forme === FORMES.CIRCLE) {
+    if (forme === FORMES.CIRCLE || ANNULAIRES.has(forme)) {
       const rx = 0.5 * Math.hypot(m[0], m[2]), ry = 0.5 * Math.hypot(m[1], m[3]);
       boite[0] = Math.min(boite[0], m[4] - rx); boite[2] = Math.max(boite[2], m[4] + rx);
       boite[1] = Math.min(boite[1], m[5] - ry); boite[3] = Math.max(boite[3], m[5] + ry);
     } else {
-      for (const [x, y] of SOMMETS[forme]) {
+      for (const [x, y] of SOMMETS[forme] ?? SOMMETS[FORMES.SQUARE]) { // autres gabarits : leur carré englobant
         const X = m[0] * x + m[2] * y + m[4], Y = m[1] * x + m[3] * y + m[5];
         boite[0] = Math.min(boite[0], X); boite[2] = Math.max(boite[2], X);
         boite[1] = Math.min(boite[1], Y); boite[3] = Math.max(boite[3], Y);

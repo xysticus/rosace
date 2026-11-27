@@ -3,7 +3,8 @@
 // reconstruit ses panneaux.
 
 import { lisValeur, ecrisValeur } from './valeurs.js';
-import { FORMES, NOMS_FORMES, placementsSommets, nouvelleTour, nouvelleSuite, couronne, utilisations, changeType } from './modele.js';
+import { FORMES, NOMS_FORMES, placementsSommets, nouvelleTour, nouvelleSuite, couronne, utilisations, changeType,
+  FORMES_PETALES, NOMS_COUCHES, nouvelleCouche } from './modele.js';
 import { hsbVersRgb } from './rendu_gl.js';
 
 function h(tag, attrs = {}, ...enfants) {
@@ -25,8 +26,8 @@ export class Editeur {
   constructor(racine, change) {
     this.racine = racine;
     this.change = change;
-    this.ouverts = new Set(location.search.includes('tout') ? ['tableau', 'medaillon', 'versions', 'fixes', 'motifs', 'tours', 'branches']
-      : ['tableau', 'medaillon', 'versions', 'branches']);
+    this.ouverts = new Set(location.search.includes('tout') ? ['tableau', 'medaillon', 'versions', 'fixes', 'motifs', 'tours', 'branches', 'rosaces']
+      : ['tableau', 'medaillon', 'versions', 'branches', 'rosaces']);
   }
 
   affiche(modele) { this.m = modele; this.reconstruit(); }
@@ -34,11 +35,22 @@ export class Editeur {
   reconstruit() {
     const defilement = this.racine.scrollTop;
     const tours = this.panneau('tours', 'Tours', 'Une forme redessinée en se réduisant, chaque fois un peu plus haut, avec une couleur qui ' +
-      'dérive : c\'est ce qui fait les dégradés.', this.panneauTours());
+      'dérive : c\'est ce qui fait les dégradés. Pour les rosaces, une tour sert de relief : sa forme est celle de la couche.',
+      this.panneauTours());
     const debut = [
       this.panneau('tableau', 'Tableau', 'La grille de médaillons et le fond.', this.panneauTableau()),
       this.panneau('medaillon', 'Médaillon : départ', 'Ce que reçoit chaque médaillon de la grille.', this.panneauDepart()),
     ];
+    if (this.m.medaillon.type === 'rosace') {
+      this.racine.replaceChildren(...debut,
+        this.panneau('rosaces', 'Rosaces',
+          'Une rosace (rayon 1) est une pile de couches, dessinées dans l\'ordre. Pétales et perles suivent l\'ordre « pétales » ; ' +
+          'satellites et arcs suivent l\'ordre « satellites ». Les satellites et la rosace du centre sont d\'autres rosaces (ou la même : ' +
+          'elle se répète alors en plus petit).', this.panneauRosaces()),
+        tours);
+      this.racine.scrollTop = defilement;
+      return;
+    }
     if (this.m.medaillon.type === 'branches') {
       this.racine.replaceChildren(...debut,
         this.panneau('branches', 'Flocon : branches',
@@ -73,8 +85,8 @@ export class Editeur {
 
   // Un réglage : curseur (si la valeur est un nombre) et zone de texte (nombre, « a ; b » ou « a à b » si aleatoire).
   champ(etiquette, obj, cle, { min = 0, max = 1, pas = 0.001, aleatoire = false, entier = false, borne, compact = false,
-    titre, apres } = {}) {
-    const texte = h('input', { class: 'valeur', value: ecrisValeur(obj[cle]), inputmode: aleatoire ? 'text' : 'decimal',
+    titre, apres, vide } = {}) {
+    const texte = h('input', { class: 'valeur', value: ecrisValeur(obj[cle]), inputmode: aleatoire ? 'text' : 'decimal', placeholder: vide,
       title: aleatoire ? 'un nombre, « 15 ; 30 » (un au hasard parmi) ou « 0 à 30 » (au hasard entre)' : undefined });
     const curseur = compact ? null : h('input', { type: 'range', min, max, step: entier ? 1 : pas });
     let etiq;
@@ -95,7 +107,7 @@ export class Editeur {
       this.change();
     };
     texte.addEventListener('change', () => {
-      const v = lisValeur(texte.value, { aleatoire });
+      const v = vide && !texte.value.trim() ? null : lisValeur(texte.value, { aleatoire });
       texte.classList.toggle('invalide', v === undefined);
       if (v === undefined) return;
       fixe(v);
@@ -142,7 +154,16 @@ export class Editeur {
   }
 
   // Dérive relative de la couleur, par étage.
-  derive(d, titre = 'dérive de couleur à chaque étage') {
+  derive(d, titre = 'dérive de couleur à chaque étage', plie = false) {
+    if (plie) {
+      const nonNul = Object.values(d).some(v => v !== 0);
+      return h('details', { class: 'groupe plie', open: nonNul },
+        h('summary', { class: 'sous-titre' }, titre),
+        this.champ('teinte', d, 'h', { min: -360, max: 360, pas: 0.1, aleatoire: true }),
+        this.champ('saturation', d, 'sat', { min: -1, max: 1, borne: [-1, 1], aleatoire: true }),
+        this.champ('luminosité', d, 'b', { min: -1, max: 1, borne: [-1, 1], aleatoire: true }),
+        this.champ('opacité', d, 'a', { min: -1, max: 1, borne: [-1, 1], aleatoire: true }));
+    }
     return h('div', { class: 'groupe' },
       h('div', { class: 'sous-titre' }, titre),
       this.champ('teinte', d, 'h', { min: -360, max: 360, pas: 0.1 }),
@@ -192,10 +213,30 @@ export class Editeur {
 
   panneauTableau() {
     const T = this.m.tableau;
-    return h('div', {},
+    const disp = { d: T.disposition ?? 'grille' };
+    const choixDisp = this.choix('disposition', [['grille', 'grille'], ['libre', 'composition libre (tailles diverses)']], disp, 'd');
+    choixDisp.querySelector('select').addEventListener('change', () => {
+      T.disposition = disp.d;
+      T.libre ??= { nombre: 16, tailleMin: 0.5, tailleMax: 1.5, largeur: 12, hauteur: 12, ecart: 1.06, rayon: 1 };
+      this.structure();
+    });
+    const L = T.libre;
+    const reglages = T.disposition === 'libre' ? [
+      this.champ('médaillons', L, 'nombre', { min: 1, max: 60, entier: true, borne: [0, 400] }),
+      this.champ('taille mini', L, 'tailleMin', { min: 0.1, max: 3, pas: 0.01, borne: [0.01, 100] }),
+      this.champ('taille maxi', L, 'tailleMax', { min: 0.1, max: 3, pas: 0.01, borne: [0.01, 100] }),
+      this.champ('largeur', L, 'largeur', { min: 2, max: 30, pas: 0.1, borne: [0.1, 1000] }),
+      this.champ('hauteur', L, 'hauteur', { min: 2, max: 30, pas: 0.1, borne: [0.1, 1000] }),
+      this.champ('écart', L, 'ecart', { min: 0.8, max: 1.6, pas: 0.01, borne: [0.1, 10], titre: 'distance minimale entre deux médaillons, en somme des rayons' }),
+      this.champ('rayon d\'un médaillon', L, 'rayon', { min: 0.3, max: 2, pas: 0.01, borne: [0.01, 100],
+        titre: 'rayon d\'un médaillon de taille 1 (pour qu\'ils ne se chevauchent pas)' }),
+    ] : [
       this.champ('lignes', T, 'lignes', { min: 1, max: 12, entier: true, borne: [1, 40] }),
       this.champ('colonnes', T, 'colonnes', { min: 1, max: 12, entier: true, borne: [1, 40] }),
       this.champ('pas de la grille', T, 'pas', { min: 0.5, max: 3, pas: 0.01, borne: [0.01, 100] }),
+    ];
+    return h('div', {},
+      choixDisp, ...reglages,
       this.champ('marge', T, 'marge', { min: 0, max: 3, pas: 0.01, borne: [0, 100] }),
       h('div', { class: 'sous-titre' }, 'fond'),
       this.couleur(T.fond));
@@ -204,14 +245,158 @@ export class Editeur {
   panneauDepart() {
     const M = this.m.medaillon;
     const type = { type: M.type ?? 'couronnes' };
-    const choixType = this.choix('type', [['couronnes', 'couronnes et récursion (CFDG)'], ['branches', 'flocon à branches']], type, 'type');
+    const choixType = this.choix('type', [['couronnes', 'couronnes et récursion (CFDG)'], ['branches', 'flocon à branches'],
+      ['rosace', 'rosace (couches)']], type, 'type');
     choixType.querySelector('select').addEventListener('change', () => { changeType(this.m, type.type); this.structure(); });
+    M.palette ??= [];
+    const palette = M.palette;
     return h('div', {},
       choixType,
+      M.type === 'rosace' ? this.choix('rosace', Object.keys(this.m.rosaces).map(n => [n, n]), M, 'rosace') : null,
       this.champ('rotation (°)', M, 'rotation', { min: 0, max: 360, pas: 0.5, aleatoire: true }),
       this.champ('échelle', M, 'echelle', { min: 0.1, max: 2, pas: 0.01, aleatoire: true }),
-      h('div', { class: 'sous-titre' }, 'couleur de départ'),
-      this.couleur(M.couleur, { opacite: true, teinteAleatoire: true }));
+      h('div', { class: 'sous-titre' }, palette.length ? 'couleur de départ (remplacée par la palette)' : 'couleur de départ'),
+      palette.length ? null : this.couleur(M.couleur, { opacite: true, teinteAleatoire: true }),
+      h('div', { class: 'sous-titre' }, 'palette : chaque médaillon tire une de ces couleurs'),
+      ...palette.map((c, i) => h('div', { class: 'carte' },
+        h('div', { class: 'entete' },
+          h('input', { class: 'nom', value: c.nom ?? '', placeholder: 'nom', 'aria-label': 'nom de la couleur',
+            onchange: e => { c.nom = e.target.value; this.change(); } }),
+          this.bouton('retirer', () => { palette.splice(i, 1); this.structure(); }, { discret: true })),
+        this.couleur(c),
+        this.champ('poids', c, 'poids', { min: 0, max: 5, pas: 0.05, borne: [0, 1000] }))),
+      this.bouton('+ couleur', () => {
+        const c = palette.length ? structuredClone(palette[palette.length - 1]) : { ...M.couleur, poids: 1 };
+        for (const k of ['h', 'sat', 'b']) if (typeof c[k] !== 'number') c[k] = 0.5;
+        if (typeof c.h !== 'number' || c.h === 0.5) c.h = 0;
+        c.nom = ''; c.poids ??= 1; delete c.a;
+        palette.push(c);
+        this.structure();
+      }, { discret: true }));
+  }
+
+  caseACocher(etiquette, obj, cle) {
+    const c = h('input', { type: 'checkbox', checked: !!obj[cle] });
+    c.addEventListener('change', () => { obj[cle] = c.checked; this.change(); });
+    return h('label', { class: 'champ case-champ' }, h('span', {}, etiquette), c);
+  }
+
+  // --- rosaces ----------------------------------------------------------------------------------------------------------
+
+  panneauRosaces() {
+    const rosaces = this.m.rosaces, { rosaces: utilisees } = utilisations(this.m);
+    const tours = this.optionsTours(), noms = Object.keys(rosaces).map(n => [n, n]);
+    return h('div', {},
+      ...Object.entries(rosaces).map(([nom, R]) => {
+        const type = { t: 'petales' };
+        return h('div', { class: 'carte' },
+          h('div', { class: 'entete' }, this.nomRosace(nom),
+            this.bouton('dupliquer', () => { rosaces[this.nouveauNom(rosaces, nom)] = structuredClone(R); this.structure(); }, { discret: true }),
+            this.bouton('supprimer', () => { delete rosaces[nom]; this.structure(); },
+              { discret: true, desactive: utilisees.has(nom), titre: utilisees.has(nom) ? 'utilisée (médaillon, satellites ou centre)' : undefined })),
+          this.champ('ordre : pétales', R, 'petales', { min: 3, max: 48, entier: false, aleatoire: true, borne: [1, 200] }),
+          this.champ('décalage des pétales', R, 'decalagePetales', { min: 0, max: 1, pas: 0.05, aleatoire: true,
+            titre: 'en fraction du pas : 0,5 = un creux sur l\'axe au lieu d\'un pétale' }),
+          this.champ('ordre : satellites', R, 'ordre', { min: 1, max: 16, entier: false, aleatoire: true, borne: [1, 100] }),
+          this.champ('décalage des satellites', R, 'decalageOrdre', { min: 0, max: 1, pas: 0.05, aleatoire: true }),
+          h('div', { class: 'sous-titre' }, 'couches, de la plus basse à la plus haute'),
+          ...R.couches.map((c, j) => this.couche(R, c, j, tours, noms)),
+          h('div', { class: 'boutons' },
+            this.choix(null, Object.entries(NOMS_COUCHES), type, 't'),
+            this.bouton('+ couche', () => {
+              R.couches.push(nouvelleCouche(type.t, tours[0]?.[0], Object.keys(rosaces).find(n => n !== nom) ?? nom));
+              this.structure();
+            }, { discret: true })));
+      }),
+      this.bouton('+ rosace', () => {
+        rosaces[this.nouveauNom(rosaces, 'rosace')] = {
+          petales: 8, decalagePetales: 0, ordre: 6, decalageOrdre: 0,
+          couches: [nouvelleCouche('petales', tours[0]?.[0]), nouvelleCouche('anneau', tours[0]?.[0])],
+        };
+        this.structure();
+      }));
+  }
+
+  nomRosace(ancien) {
+    const rosaces = this.m.rosaces;
+    const champ = h('input', { class: 'nom', value: ancien, 'aria-label': 'nom de la rosace' });
+    champ.addEventListener('change', () => {
+      const nouveau = champ.value.trim();
+      if (!nouveau || nouveau === ancien || nouveau in rosaces) { champ.value = ancien; return; }
+      const entrees = Object.entries(rosaces).map(([k, v]) => [k === ancien ? nouveau : k, v]);
+      for (const k of Object.keys(rosaces)) delete rosaces[k];
+      Object.assign(rosaces, Object.fromEntries(entrees));
+      if (this.m.medaillon.rosace === ancien) this.m.medaillon.rosace = nouveau;
+      for (const R of Object.values(rosaces)) for (const c of R.couches) if (c.rosace === ancien) c.rosace = nouveau;
+      this.structure();
+    });
+    return champ;
+  }
+
+  couche(R, c, j, tours, rosaces) {
+    const C = R.couches;
+    const r = (etiquette, cle, o = {}) => this.champ(etiquette, c, cle, { min: 0, max: 1.2, pas: 0.005, aleatoire: true, ...o });
+    const champs = {
+      disque: () => [r('rayon', 'rayon')],
+      anneau: () => [r('rayon', 'rayon'), r('largeur', 'largeur', { max: 0.5 })],
+      trou: () => [r('rayon', 'rayon')],
+      petales: () => [
+        this.choix('forme', FORMES_PETALES.map(f => [f, NOMS_FORMES[f]]), c, 'forme'),
+        r('nombre', 'nombre', { max: 48, pas: 1, vide: 'celui de la rosace' }),
+        r('départ (rayon)', 'depart'), r('longueur', 'longueur'),
+        r('largeur', 'largeur', { max: 2, titre: '1 : les pétales se touchent (ou 0,62 × leur longueur au plus)' }),
+        r('décalage', 'decalage', { vide: 'celui de la rosace', titre: 'en fraction du pas' }),
+        r('moulinet (°)', 'moulinet', { min: -60, max: 60, pas: 0.5 }),
+        r('évidé', 'evide', { max: 0.45, titre: 'épaisseur du contour, en fraction de la largeur ; 0 : pétale plein' }),
+        this.derive(c.alterne, 'un pétale sur deux : dérive de couleur', true)],
+      perles: () => [r('nombre', 'nombre', { max: 64, pas: 1, vide: 'celui de la rosace' }), r('rayon', 'rayon'),
+        r('taille', 'taille', { max: 0.3 }), r('décalage', 'decalage')],
+      satellites: () => [
+        this.choix('rosace', rosaces, c, 'rosace'), r('rayon', 'rayon'),
+        r('taille', 'taille', { max: 0.5, titre: 'rayon des satellites (réduit s\'il le faut pour qu\'ils ne se touchent pas)' }),
+        r('décalage', 'decalage', { vide: 'celui de la rosace' }), this.caseACocher('trous dessous', c, 'trous'),
+        r('rayons vers le bord', 'rayonsBord', { max: 0.15, titre: 'largeur ; 0 : aucun' }), r('jusqu\'à', 'limite'),
+        r('rayons vers le centre', 'rayonsCentre', { max: 0.15, titre: 'largeur ; 0 : aucun' }), r('depuis', 'centre')],
+      centre: () => [this.choix('rosace', rosaces, c, 'rosace'), r('taille', 'taille'), this.caseACocher('trou dessous', c, 'trou')],
+      arcs: () => [r('distance', 'distance', { max: 2 }), r('rayon', 'rayon', { max: 2 }), r('largeur', 'largeur', { max: 0.2 }),
+        r('décalage', 'decalage'), this.caseACocher('arcs opposés aussi', c, 'opposes'), r('coupés au rayon', 'limite')],
+      anneauxPetales: () => [
+        this.poidsFormes(c),
+        r('portée', 'portee', { max: 1.6 }), r('longueur', 'longueur', { max: 0.6, titre: 'du premier anneau, en fraction de la portée' }),
+        r('raccourcissement', 'raccourcissement', { titre: 'vers le centre' }), r('pas', 'pas', { titre: 'avance d\'un anneau au suivant, en longueurs' }),
+        r('fin (rayon)', 'fin'), this.champ('anneaux au plus', c, 'maxAnneaux', { min: 1, max: 24, entier: true, borne: [1, 60] }),
+        r('torsion (°)', 'torsion', { min: -90, max: 180, pas: 0.25, titre: 'rotation d\'un anneau au suivant' }),
+        r('moulinet (°)', 'moulinet', { min: -60, max: 60, pas: 0.5 }),
+        r('densité', 'densite', { min: 0.3, max: 3, titre: 'grand : moins de pétales' }),
+        this.champ('pétales au plus', c, 'maxPetales', { min: 6, max: 96, entier: true, borne: [6, 200] }),
+        this.derive(c.alterne, 'un pétale sur deux : dérive de couleur', true),
+        this.derive(c.deriveAnneau, 'd\'un anneau au suivant : dérive de couleur', true)],
+    };
+    const deplace = d => { C.splice(j + d, 0, C.splice(j, 1)[0]); this.structure(); };
+    return h('div', { class: 'sous-carte' },
+      h('div', { class: 'entete' }, h('strong', {}, NOMS_COUCHES[c.type]),
+        this.bouton('↑', () => deplace(-1), { discret: true, desactive: j === 0, titre: 'plus bas dans la pile' }),
+        this.bouton('↓', () => deplace(1), { discret: true, desactive: j === C.length - 1, titre: 'plus haut dans la pile' }),
+        this.bouton('dupliquer', () => { C.splice(j + 1, 0, structuredClone(c)); this.structure(); }, { discret: true }),
+        this.bouton('supprimer', () => { C.splice(j, 1); this.structure(); }, { discret: true })),
+      this.champ('présence', c, 'presence', { min: 0, max: 1, pas: 0.01, borne: [0, 1], titre: 'probabilité que la couche soit dessinée' }),
+      c.type === 'trou' ? null : this.choix('relief', tours, c, 'relief'),
+      ...champs[c.type](),
+      c.type === 'trou' ? null : this.derive(c.couleur, 'dérive de couleur de la couche', true));
+  }
+
+  // Les formes des anneaux de pétales, tirées au sort pour chaque anneau : un poids par forme.
+  poidsFormes(c) {
+    const poids = Object.fromEntries(FORMES_PETALES.map(f => [f, c.formes.filter(x => x === f).length]));
+    return h('div', { class: 'groupe' },
+      h('div', { class: 'sous-titre' }, 'formes des pétales (poids, tirées pour chaque anneau)'),
+      h('div', { class: 'poids-formes' }, ...FORMES_PETALES.map(f => this.champ(NOMS_FORMES[f], poids, f, {
+        compact: true, borne: [0, 20], entier: true,
+        apres: () => {
+          const formes = FORMES_PETALES.flatMap(g => Array(poids[g]).fill(g));
+          c.formes = formes.length ? formes : ['PETALE'];
+        },
+      }))));
   }
 
   panneauVersions() {

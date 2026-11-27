@@ -84,6 +84,28 @@ const choixType2 = champ('type').querySelector('select');
 choixType2.value = 'couronnes'; choixType2.dispatchEvent(new Event('change'));
 verifie('revenir aux couronnes (réglages gardés)', m.medaillon.type === 'couronnes' && m.medaillon.versions.length === 10 && champ('poids'));
 
+// rosaces
+const choixType3 = champ('type').querySelector('select');
+choixType3.value = 'rosace'; choixType3.dispatchEvent(new Event('change'));
+verifie('passer en rosace', m.medaillon.type === 'rosace' && m.rosaces && m.medaillon.rosace in m.rosaces && champ('ordre : pétales'));
+const R = m.rosaces[m.medaillon.rosace], avant = R.couches.length, premier = R.couches[0].type;
+bouton('+ couche')[0].click();
+verifie('+ couche', R.couches.length === avant + 1);
+[...racine.querySelectorAll('button')].find(b => b.textContent === '↓' && !b.disabled).click();
+verifie('déplacer une couche', R.couches[1].type === premier);
+verifie('une rosace utilisée ne peut pas être supprimée',
+  [...racine.querySelectorAll('.carte')].find(c => c.querySelector('input.nom')?.value === m.medaillon.rosace).querySelector('.entete button:last-child').disabled);
+bouton('+ couleur')[0].click(); bouton('+ couleur')[0].click();
+verifie('palette : deux couleurs', m.medaillon.palette.length === 2);
+const choixDisp = champ('disposition').querySelector('select');
+choixDisp.value = 'libre'; choixDisp.dispatchEvent(new Event('change'));
+verifie('composition libre', m.tableau.disposition === 'libre' && champ('médaillons'));
+let rr;
+try { rr = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }
+verifie('la rosace éditée se développe', rr && rr.nTours > 0 && !rr.coupe);
+const choixType4 = champ('type').querySelector('select');
+choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
+
 let r;
 try { r = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }
 verifie('le modèle édité se développe', r && r.nTours > 0 && !r.coupe);

@@ -235,6 +235,26 @@ les **copies identiques** (`repete.memeGraine` : toutes les copies ont la même 
 chaque paire de ramifications avec son miroir) et le produit `fois` dans les valeurs. Coût : 16 flocons à un niveau ≈ 50 000
 formes, 10 ms.
 
+### 8 quater. Les rosaces (2026-11-27)
+
+À plat, ce que font les médaillons 3D d'un autre projet (médaillons de pierre ; médaillons de verre à pétales), abstrait en un
+troisième type de médaillon, `rosace` : une pile de couches de neuf types (disque, anneau, trou, pétales, perles, satellites,
+rosace au centre, arcs, anneaux de pétales), chacune avec sa présence (probabilité), son relief (une tour : raison, couche,
+dérive, appliquée à la forme de la couche) et sa dérive de couleur. Deux ordres de symétrie par rosace (pétales ; satellites),
+tirés pour chaque rosace dessinée. Les satellites et la rosace du centre sont d'autres rosaces (ou la même : fractale).
+Correspondances : cerclage et filet → anneaux ; rosette centrale → `centre` ; sous-médaillons, rayons et trous → `satellites`
+(taille limitée à rho·sin(π/m)·0,78, comme dans l'original) ; arcs traversants → `arcs` (l'anneau décentré est coupé
+analytiquement au cercle limite : |φ − 180°| ≤ 180° − acos((R² − d² − r²) / 2dr)) ; « moins les trous » → disques peints de la
+couleur du fond ; pétales évidés → pétale intérieur peint du fond ; anneaux d'écailles du médaillon de verre → `anneauxPetales`
+(une règle récursive : longueur, rayon, nombre de pétales et largeur calculés anneau par anneau, forme tirée par anneau).
+Matières (or, argent, granite, gemmes…) → **palette** (le médaillon tire une couleur, selon des poids). Placement des
+médaillons de tailles diverses sans chevauchement → **composition libre** (même algorithme : tailles triées, essais au hasard).
+
+Ajouts au moteur : formes pétale (vesica), goutte, losange, éventail, lance (gabarits), anneau et arc (paramètres q, alpha ; leur
+relief les amincit vers leur ligne médiane au lieu de les rétrécir) ; opérations div, min, max, arrondi, mod, sin, cos, acos ;
+appels conditionnels (`si`) ; listes d'ajustements appliqués dans l'ordre ; règle tirée au sort ; couleurs absolues (hx, satx,
+bx, ax). Coût : 20 rosaces ≈ 6 000 tours, 50 ms.
+
 ## 9. Conclusion
 
 **Faisable.** Les cinq œuvres utilisent un sous-ensemble réduit et homogène de CFDG (trois primitives, des tours en
