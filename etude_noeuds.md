@@ -202,6 +202,27 @@ version 1 sont inchangés (empreintes identiques avant et après).
 Pas encore fait : 3182, dont les couronnes fixes ont leur propre couleur absolue alors que la boîte Médaillon applique sa
 couleur à tout son motif ; il faudra une couleur absolue dans Transformer (le moteur l'a déjà : hx, satx, bx).
 
+### 9 ter. Étape 2 faite (2026-11-27) : le prototype d'éditeur
+
+`web/noeuds.js` (environ 600 lignes, sans bibliothèque). Un tableau qui a un graphe (`modele.graphe`) s'ouvre en « mode
+nœuds » : sur ordinateur, le graphe à gauche, l'image et les réglages de la boîte choisie à droite ; sur écran étroit, pas de
+graphe, mais la liste des boîtes avec leurs réglages (comme décidé).
+
+- plan : déplacer (tirer le fond), zoomer (molette, autour du pointeur), « tout voir » ;
+- boîtes : couleur par famille, prises colorées par type (motif, nombre, médaillon ; carrée pour une entrée multiple),
+  réglages numériques dans la boîte avec une prise pour y brancher une valeur, comme dans Blender ; seuls les réglages
+  modifiés ou reliés sont montrés, « … » déplie les autres ;
+- liens : tirer d'une sortie vers une entrée ; tirer depuis une entrée reliée détache le lien (lâché dans le vide : supprimé) ;
+  types incompatibles et boucles refusés, avec un message ;
+- ajouter (menu par famille), choisir, supprimer (Suppr), annuler / rétablir (Ctrl+Z, Ctrl+Maj+Z, instantanés) ;
+- groupes : double-clic pour entrer, fil d'Ariane pour revenir ;
+- erreurs de traduction : la boîte fautive en rouge, le message en bas du graphe ;
+- réglages de la boîte choisie : les champs des panneaux (curseur, « 15 ; 30 », « 0 à 30 », couleurs, choix).
+
+Deux exemples : « Fleur (nœuds) » (nombre de pétales figé, pas = 360 / nombre par une boîte Calcul) et « Flocons alignés
+(nœuds) » (groupe, récursion à huit versions). Essais dans le navigateur (`essais.html`) : lien tiré par de vrais événements
+de pointeur, refus, valeur modifiée dans une boîte, annuler, rétablir, supprimer, boîte fautive, entrer dans un groupe.
+
 ## 10. Conclusion
 
 **Faisable.** Le moteur, le rendu, la graine et tout l'outillage de la version 1 servent tels quels : un graphe de nœuds se

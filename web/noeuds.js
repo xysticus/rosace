@@ -1,0 +1,547 @@
+// L'éditeur de graphe : des boîtes posées sur un plan (déplacer, zoomer), reliées par des liens tirés d'une prise à l'autre.
+// Sur ordinateur : le graphe, et les réglages de la boîte choisie dans le panneau ; sur téléphone (écran étroit) : pas de
+// graphe, seulement les réglages des boîtes, rangés par boîte (voir etude_noeuds.md).
+//
+// Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
+
+import { BOITES, OPERATIONS } from './graphe.js';
+import { Editeur } from './editeur.js';
+import { lisValeur } from './valeurs.js';
+import { NOMS_FORMES } from './modele.js';
+import { FORMES } from './moteur.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const LARGEUR_BOITE = 190;
+const FAMILLES = { sources: 'Sources', placer: 'Placer', combiner: 'Combiner', recursion: 'Récursion et groupes',
+  fournies: 'Boîtes fournies', valeurs: 'Valeurs', sorties: 'Sorties' };
+
+// Libellés et bornes des réglages (curseurs du panneau).
+const REGLAGES = {
+  x: ['x', -2, 2], y: ['y', -2, 2], r: ['rotation (°)', -180, 180], s: ['échelle', 0, 3], sy: ['échelle en y', 0, 3],
+  z: ['couche (z)', -100, 200], h: ['teinte', -360, 360], sat: ['saturation', -1, 1], b: ['luminosité', -1, 1], a: ['opacité', -1, 1],
+  nombre: ['nombre', 1, 48], pas: ['pas (°)', 0, 180], decalage: ['décalage (°)', -180, 180], angle: ['angle (°)', 0, 180],
+  probabilite: ['probabilité', 0, 1], taille: ['taille', 0.1, 3], raison: ['raison', 0.8, 0.995], q: ['rayon intérieur', 0, 1],
+  alpha: ['demi-ouverture (°)', 0, 180], valeur: ['valeur', -2, 2], rotation: ['rotation (°)', 0, 360], echelle: ['échelle', 0.1, 3],
+  lignes: ['lignes', 1, 12], colonnes: ['colonnes', 1, 12], marge: ['marge', 0, 3], format: ['hauteur / largeur', 0.25, 4],
+  tailleMin: ['taille mini', 0.1, 3], tailleMax: ['taille maxi', 0.1, 3], largeur: ['largeur', 1, 30], hauteur: ['hauteur', 1, 30],
+  ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2],
+};
+const ENTIERS = new Set(['nombre', 'lignes', 'colonnes']);
+// le pas de Grille s'appelle aussi « pas »
+const libelle = (type, cle) => (type === 'grille' && cle === 'pas' ? 'pas de la grille' : type === 'calcul' ? cle : REGLAGES[cle]?.[0] ?? cle);
+const estValeur = v => v === null || typeof v === 'number' || (v && typeof v === 'object' && (v.choix || v.hasard));
+
+function el(tag, attrs = {}, ...enfants) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...enfants.flat().filter(x => x !== null && x !== undefined));
+  return e;
+}
+// Le sous-titre d'une boîte (forme, opération, nom du groupe…).
+function sousTitreDe(n) {
+  const R = n.reglages;
+  return {
+    tour: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(), forme: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(),
+    calcul: `${R.op}${R.fige ? ', figée' : ''}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
+    groupe: `${R.nom} (${Object.keys(R.graphe?.noeuds ?? {}).length} boîtes)`,
+  }[n.type] ?? '';
+}
+const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+const fmt = v => (v === null || v === undefined ? '' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000).replace('.', ',')
+  : v.choix ? v.choix.join(' ; ').replaceAll('.', ',') : v.hasard ? `${v.hasard[0]} à ${v.hasard[1]}`.replaceAll('.', ',') : '…');
+
+export class EditeurNoeuds {
+  // zone : élément du graphe ; panneau : élément des réglages ; change() : le graphe a changé
+  constructor(zone, panneau, change) {
+    Object.assign(this, { zone, panneau, change });
+    this.vue = { x: 0, y: 0, z: 0.8 };
+    this.pile = [];           // graphes ouverts (le principal, puis les groupes où l'on est entré)
+    this.selection = null;
+    this.historique = []; this.futur = [];
+    this.erreurNoeud = null;
+    this.deplies = new Set(); // boîtes dont tous les réglages sont montrés
+    this.outils = new Editeur(el('div'), () => this.modifie(true));
+    this.outils.structure = () => this.modifie(); // un choix (forme, opération…) change l'allure de la boîte
+    this.etroit = matchMedia('(max-width: 959px)');
+    this.etroit.addEventListener('change', () => this.dessine());
+    this.construitZone();
+  }
+
+  get G() { return this.pile[this.pile.length - 1]; }
+
+  affiche(modele) {
+    this.modele = modele;
+    this.pile = [modele.graphe];
+    this.selection = null;
+    this.historique = [JSON.stringify(modele.graphe)];
+    this.futur = [];
+    this.cadre();
+    this.dessine();
+  }
+
+  // --- historique ---------------------------------------------------------------------------------------------------------
+
+  // Une modification a eu lieu. `differe` : regrouper les modifications rapprochées (curseurs) dans un seul instantané.
+  modifie(differe = false) {
+    clearTimeout(this.attenteHistorique);
+    const enregistre = () => {
+      const s = JSON.stringify(this.modele.graphe);
+      if (s !== this.historique[this.historique.length - 1]) { this.historique.push(s); this.futur = []; }
+      if (this.historique.length > 200) this.historique.shift();
+    };
+    if (differe) this.attenteHistorique = setTimeout(enregistre, 600); else enregistre();
+    this.change();
+    if (!differe) this.dessine(); else this.majValeursEnLigne();
+  }
+  annule() {
+    if (this.historique.length < 2) return;
+    this.futur.push(this.historique.pop());
+    this.restaure(this.historique[this.historique.length - 1]);
+  }
+  retablit() {
+    if (!this.futur.length) return;
+    const s = this.futur.pop();
+    this.historique.push(s);
+    this.restaure(s);
+  }
+  restaure(s) {
+    const g = JSON.parse(s);
+    for (const k of Object.keys(this.modele.graphe)) delete this.modele.graphe[k];
+    Object.assign(this.modele.graphe, g);
+    this.pile = [this.modele.graphe];
+    this.selection = null;
+    this.change();
+    this.dessine();
+  }
+
+  // --- la zone ------------------------------------------------------------------------------------------------------------
+
+  construitZone() {
+    const z = this.zone;
+    z.replaceChildren();
+    this.plan = el('div', { class: 'plan' });
+    this.svg = document.createElementNS(NS, 'svg');
+    this.svg.classList.add('liens');
+    this.plan.append(this.svg);
+    this.fil = el('div', { class: 'fil-ariane' });
+    this.barre = el('div', { class: 'barre-noeuds' },
+      el('button', { type: 'button', onclick: e => this.menuAjout(e.currentTarget) }, '+ boîte'),
+      el('button', { type: 'button', title: 'Annuler (Ctrl+Z)', onclick: () => this.annule() }, '↶'),
+      el('button', { type: 'button', title: 'Rétablir (Ctrl+Maj+Z)', onclick: () => this.retablit() }, '↷'),
+      el('button', { type: 'button', title: 'Tout voir', onclick: () => { this.cadre(); this.appliqueVue(); } }, '⤢'),
+      this.fil);
+    this.message = el('div', { class: 'erreur-noeuds' });
+    z.append(this.plan, this.barre, this.message);
+
+    // déplacer le plan
+    z.addEventListener('pointerdown', e => {
+      if (e.target !== z && e.target !== this.plan && e.target !== this.svg) return;
+      this.selectionne(null);
+      const depart = { x: e.clientX, y: e.clientY, vx: this.vue.x, vy: this.vue.y };
+      z.setPointerCapture(e.pointerId);
+      const bouge = ev => { this.vue.x = depart.vx + ev.clientX - depart.x; this.vue.y = depart.vy + ev.clientY - depart.y; this.appliqueVue(); };
+      const fin = () => { z.removeEventListener('pointermove', bouge); z.removeEventListener('pointerup', fin); };
+      z.addEventListener('pointermove', bouge);
+      z.addEventListener('pointerup', fin);
+    });
+    // zoomer autour du pointeur
+    z.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = z.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+      const f = Math.exp(-e.deltaY * 0.0015), nz = Math.min(2.5, Math.max(0.2, this.vue.z * f));
+      this.vue.x = px - (px - this.vue.x) * (nz / this.vue.z);
+      this.vue.y = py - (py - this.vue.y) * (nz / this.vue.z);
+      this.vue.z = nz;
+      this.appliqueVue();
+    }, { passive: false });
+    // clavier : supprimer, annuler, rétablir
+    document.addEventListener('keydown', e => {
+      if (this.zone.offsetParent === null) return; // éditeur caché
+      const saisie = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !saisie) { e.preventDefault(); e.shiftKey ? this.retablit() : this.annule(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !saisie) { e.preventDefault(); this.retablit(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !saisie && this.selection) { e.preventDefault(); this.supprime(this.selection); }
+    });
+  }
+
+  appliqueVue() {
+    this.plan.style.transform = `translate(${this.vue.x}px, ${this.vue.y}px) scale(${this.vue.z})`;
+  }
+
+  // Cadrer : tout le graphe visible.
+  cadre() {
+    const N = Object.values(this.G?.noeuds ?? {});
+    const w = this.zone.clientWidth || 800, h = this.zone.clientHeight || 600;
+    if (!N.length) { this.vue = { x: 40, y: 40, z: 0.8 }; return; }
+    const x0 = Math.min(...N.map(n => n.x)), y0 = Math.min(...N.map(n => n.y));
+    const x1 = Math.max(...N.map(n => n.x)) + LARGEUR_BOITE, y1 = Math.max(...N.map(n => n.y)) + 220;
+    const z = Math.min(1.1, Math.max(0.25, Math.min((w - 40) / (x1 - x0), (h - 80) / (y1 - y0))));
+    this.vue = { z, x: (w - (x1 - x0) * z) / 2 - x0 * z, y: 50 + (h - 60 - (y1 - y0) * z) / 2 - y0 * z };
+  }
+
+  // --- dessin -------------------------------------------------------------------------------------------------------------
+
+  dessine() {
+    if (!this.modele) return;
+    if (this.etroit.matches) { this.dessineListe(); return; }
+    this.zone.classList.remove('cache');
+    const G = this.G;
+    for (const e of [...this.plan.querySelectorAll('.noeud')]) e.remove();
+    this.elements = {};
+    for (const [id, n] of Object.entries(G.noeuds)) {
+      const e = this.dessineNoeud(id, n);
+      this.plan.append(e);
+      this.elements[id] = e;
+    }
+    this.fil.replaceChildren(...this.pile.map((g, i) => i === 0
+      ? el('button', { type: 'button', class: 'discret', onclick: () => this.sortDe(0) }, 'médaillon')
+      : el('span', {}, ' › ', el('button', { type: 'button', class: 'discret', onclick: () => this.sortDe(i) }, g.nomGroupe ?? 'groupe'))));
+    this.appliqueVue();
+    requestAnimationFrame(() => this.dessineLiens());
+    this.dessinePanneau();
+  }
+
+  dessineNoeud(id, n) {
+    const B = BOITES[n.type], R = n.reglages, G = this.G;
+    const liesReglages = new Set(G.liens.filter(l => l.vers === id && l.entree.startsWith('reglage:')).map(l => l.entree.slice(8)));
+    const sousTitre = sousTitreDe(n);
+    const entete = el('div', { class: `entete-noeud famille-${B.famille}` },
+      el('span', { class: 'titre-noeud' }, B.titre), sousTitre ? el('span', { class: 'sous-titre-noeud' }, sousTitre) : null,
+      el('span', { class: 'id-noeud' }, id),
+      B.sortie ? el('span', { class: `prise sortie type-${B.sortie}`, 'data-prise': 'sortie', 'data-noeud': id }) : null);
+    const lignes = [];
+    for (const [e, type] of Object.entries(B.entrees)) {
+      const n2 = G.liens.filter(l => l.vers === id && l.entree === e).length;
+      lignes.push(el('div', { class: 'ligne-noeud' },
+        el('span', { class: `prise entree type-${type.replace('*', '')}${type.endsWith('*') ? ' multiple' : ''}`, 'data-prise': e, 'data-noeud': id }),
+        el('span', {}, e + (type.endsWith('*') ? ` (${n2})` : ''))));
+    }
+    // les réglages numériques, dans la boîte (avec une prise pour y brancher une valeur), comme dans Blender ; pour rester
+    // lisible, seulement ceux qui diffèrent du réglage par défaut ou qui sont reliés, sauf si la boîte est dépliée (« … »)
+    const deplie = this.deplies.has(id);
+    let caches = 0;
+    for (const [cle, v] of Object.entries(R)) {
+      if (!estValeur(v)) continue;
+      const lie = liesReglages.has(cle);
+      if (!deplie && !lie && egal(v, B.reglages[cle])) { caches++; continue; }
+      const champ = lie ? el('span', { class: 'valeur-liee' }, 'reliée')
+        : el('input', { class: 'valeur-noeud', value: fmt(v), 'data-cle': cle, title: '15 · 15 ; 30 · 0 à 30' });
+      if (!lie) champ.addEventListener('change', () => {
+        let val = cle === 'sy' && !champ.value.trim() ? null : lisValeur(champ.value);
+        champ.classList.toggle('invalide', val === undefined);
+        if (val === undefined) return;
+        if (typeof val === 'number' && ENTIERS.has(cle)) val = Math.max(1, Math.round(val));
+        R[cle] = val;
+        champ.value = fmt(val);
+        this.modifie(true);
+        this.dessinePanneau();
+      });
+      lignes.push(el('div', { class: 'ligne-noeud reglage' },
+        el('span', { class: 'prise entree type-nombre', 'data-prise': `reglage:${cle}`, 'data-noeud': id }),
+        el('span', { class: 'cle' }, libelle(n.type, cle)), champ));
+    }
+    if (caches || deplie) {
+      lignes.push(el('button', { type: 'button', class: 'deplier', title: deplie ? 'replier' : 'montrer tous les réglages',
+        onclick: () => { deplie ? this.deplies.delete(id) : this.deplies.add(id); this.dessine(); } },
+      deplie ? '▴' : `… ${caches} réglage${caches > 1 ? 's' : ''}`));
+    }
+    const e = el('div', {
+      class: `noeud${this.selection === id ? ' choisi' : ''}${this.erreurNoeud === id ? ' fautif' : ''}${this.G.sortie === id ? ' sortie-graphe' : ''}`,
+      'data-noeud': id, style: `left:${n.x}px;top:${n.y}px;width:${LARGEUR_BOITE}px`,
+    }, entete, ...lignes);
+    // déplacer la boîte par son en-tête ; la choisir
+    entete.addEventListener('pointerdown', ev => {
+      if (ev.target.classList.contains('prise')) return;
+      ev.stopPropagation();
+      this.selectionne(id);
+      const depart = { x: ev.clientX, y: ev.clientY, nx: n.x, ny: n.y };
+      let bouge = false;
+      entete.setPointerCapture(ev.pointerId);
+      const suit = m => {
+        n.x = Math.round(depart.nx + (m.clientX - depart.x) / this.vue.z);
+        n.y = Math.round(depart.ny + (m.clientY - depart.y) / this.vue.z);
+        e.style.left = `${n.x}px`; e.style.top = `${n.y}px`;
+        bouge = true;
+        this.dessineLiens();
+      };
+      const fin = () => {
+        entete.removeEventListener('pointermove', suit); entete.removeEventListener('pointerup', fin);
+        if (bouge) this.modifieSansRedessiner();
+      };
+      entete.addEventListener('pointermove', suit);
+      entete.addEventListener('pointerup', fin);
+    });
+    e.addEventListener('pointerdown', ev => { if (!ev.target.closest('.prise, input, button')) this.selectionne(id); });
+    if (n.type === 'groupe') entete.addEventListener('dblclick', () => this.entreDans(id));
+    for (const p of e.querySelectorAll('.prise')) p.addEventListener('pointerdown', ev => this.tireLien(ev, p));
+    return e;
+  }
+
+  // une position de boîte a changé : l'historique, sans tout redessiner
+  modifieSansRedessiner() {
+    const s = JSON.stringify(this.modele.graphe);
+    if (s !== this.historique[this.historique.length - 1]) { this.historique.push(s); this.futur = []; }
+    this.change();
+  }
+
+  majValeursEnLigne() {
+    for (const inp of this.plan.querySelectorAll('.valeur-noeud')) {
+      const id = inp.closest('.noeud').dataset.noeud;
+      if (document.activeElement !== inp) inp.value = fmt(this.G.noeuds[id]?.reglages[inp.dataset.cle]);
+    }
+  }
+
+  centrePrise(p) {
+    const r = p.getBoundingClientRect(), rp = this.plan.getBoundingClientRect();
+    return [(r.left + r.width / 2 - rp.left) / this.vue.z, (r.top + r.height / 2 - rp.top) / this.vue.z];
+  }
+  prise(id, nom) {
+    return this.elements?.[id]?.querySelector(`.prise[data-prise="${CSS.escape(nom)}"]`);
+  }
+
+  dessineLiens() {
+    const svg = this.svg;
+    svg.replaceChildren();
+    for (const l of this.G.liens) {
+      const a = this.prise(l.de, 'sortie'), b = this.prise(l.vers, l.entree);
+      if (!a || !b) continue;
+      const type = BOITES[this.G.noeuds[l.de].type].sortie;
+      svg.append(this.courbe(this.centrePrise(a), this.centrePrise(b), type));
+    }
+  }
+  courbe([x1, y1], [x2, y2], type) {
+    const p = document.createElementNS(NS, 'path'), d = Math.max(40, Math.abs(x2 - x1) / 2);
+    p.setAttribute('d', `M${x1},${y1} C${x1 + d},${y1} ${x2 - d},${y2} ${x2},${y2}`);
+    p.setAttribute('class', `lien type-${type}`);
+    return p;
+  }
+
+  // --- liens --------------------------------------------------------------------------------------------------------------
+
+  // Tirer un lien depuis une prise. Depuis une entrée déjà reliée : on détache son lien et on le promène.
+  tireLien(ev, prise) {
+    ev.stopPropagation(); ev.preventDefault();
+    const G = this.G;
+    let source = null, typeSource;
+    if (prise.dataset.prise === 'sortie') {
+      source = prise.dataset.noeud;
+    } else {
+      const liens = G.liens.filter(l => l.vers === prise.dataset.noeud && l.entree === prise.dataset.prise);
+      if (!liens.length) return;
+      const l = liens[liens.length - 1];
+      G.liens.splice(G.liens.indexOf(l), 1);
+      source = l.de;
+      this.dessineLiens();
+    }
+    typeSource = BOITES[G.noeuds[source].type].sortie;
+    const depart = this.centrePrise(this.prise(source, 'sortie'));
+    let temp = null;
+    const suit = m => {
+      const rp = this.plan.getBoundingClientRect();
+      const fin = [(m.clientX - rp.left) / this.vue.z, (m.clientY - rp.top) / this.vue.z];
+      temp?.remove();
+      temp = this.courbe(depart, fin, typeSource);
+      temp.classList.add('provisoire');
+      this.svg.append(temp);
+    };
+    const lache = m => {
+      document.removeEventListener('pointermove', suit); document.removeEventListener('pointerup', lache);
+      temp?.remove();
+      const cible = document.elementFromPoint(m.clientX, m.clientY)?.closest('.prise.entree');
+      if (cible) this.relie(source, cible.dataset.noeud, cible.dataset.prise);
+      else this.modifie(); // lien détaché et lâché dans le vide : supprimé
+    };
+    document.addEventListener('pointermove', suit);
+    document.addEventListener('pointerup', lache);
+  }
+
+  relie(de, vers, entree) {
+    const G = this.G;
+    const typeSource = BOITES[G.noeuds[de].type].sortie;
+    const attendu = entree.startsWith('reglage:') ? 'nombre' : BOITES[G.noeuds[vers].type].entrees[entree];
+    if (de === vers || !attendu || typeSource !== attendu.replace('*', '')) {
+      this.signale(vers, `on ne relie pas ${BOITES[G.noeuds[de].type].titre} (${typeSource}) à « ${entree} »`);
+      this.dessine();
+      return;
+    }
+    if (this.enAmont(de).has(vers)) { this.signale(vers, 'ce lien ferait une boucle : utiliser une Récursion'); this.dessine(); return; }
+    if (!attendu.endsWith('*')) G.liens = G.liens.filter(l => !(l.vers === vers && l.entree === entree));
+    const rang = G.liens.filter(l => l.vers === vers && l.entree === entree).length;
+    G.liens.push({ de, vers, entree, rang });
+    if (G.noeuds[vers].type === 'hasard') this.ajustePoids(vers);
+    this.modifie();
+  }
+
+  enAmont(id, vus = new Set()) {
+    for (const l of this.G.liens) if (l.vers === id && !vus.has(l.de)) { vus.add(l.de); this.enAmont(l.de, vus); }
+    return vus;
+  }
+
+  ajustePoids(id) {
+    const n = this.G.liens.filter(l => l.vers === id && l.entree === 'motifs').length, R = this.G.noeuds[id].reglages;
+    R.poids = Array.from({ length: n }, (_, k) => R.poids?.[k] ?? 1);
+  }
+
+  // --- boîtes -------------------------------------------------------------------------------------------------------------
+
+  selectionne(id) {
+    if (this.selection === id) return;
+    this.selection = id;
+    for (const [k, e] of Object.entries(this.elements ?? {})) e.classList.toggle('choisi', k === id);
+    this.dessinePanneau();
+  }
+
+  supprime(id) {
+    const G = this.G;
+    if (id === G.sortie) { this.signale(id, 'la boîte de sortie ne se supprime pas'); return; }
+    delete G.noeuds[id];
+    G.liens = G.liens.filter(l => l.de !== id && l.vers !== id);
+    for (const n of Object.values(G.noeuds)) if (n.type === 'suite' && n.reglages.recursion === id) n.reglages.recursion = null;
+    this.selection = null;
+    this.modifie();
+  }
+
+  ajoute(type) {
+    const G = this.G;
+    let k = 0;
+    while (`n${k}` in G.noeuds) k++;
+    const id = `n${k}`;
+    const w = this.zone.clientWidth, h = this.zone.clientHeight;
+    G.noeuds[id] = {
+      type, reglages: structuredClone(BOITES[type].reglages),
+      x: Math.round((w / 2 - this.vue.x) / this.vue.z - LARGEUR_BOITE / 2), y: Math.round((h / 2 - this.vue.y) / this.vue.z - 60),
+    };
+    if (type === 'suite') G.noeuds[id].reglages.recursion = Object.keys(G.noeuds).find(n => G.noeuds[n].type === 'recursion') ?? null;
+    if (type === 'groupe') {
+      G.noeuds[id].reglages.graphe = { noeuds: { n0: { type: 'forme', x: 40, y: 40, reglages: structuredClone(BOITES.forme.reglages) } }, liens: [], sortie: 'n0' };
+    }
+    this.selection = id;
+    this.modifie();
+  }
+
+  menuAjout(bouton) {
+    this.zone.querySelector('.menu-ajout')?.remove();
+    const menu = el('div', { class: 'menu-ajout' });
+    for (const [f, titre] of Object.entries(FAMILLES)) {
+      const types = Object.entries(BOITES).filter(([t, b]) => b.famille === f && t !== 'grille' && t !== 'libre');
+      if (!types.length) continue;
+      menu.append(el('div', { class: 'famille' }, titre),
+        ...types.map(([t, b]) => el('button', { type: 'button', onclick: () => { menu.remove(); this.ajoute(t); } }, b.titre)));
+    }
+    const ferme = e => { if (!menu.contains(e.target) && e.target !== bouton) { menu.remove(); document.removeEventListener('pointerdown', ferme); } };
+    document.addEventListener('pointerdown', ferme);
+    this.zone.append(menu);
+  }
+
+  entreDans(id) {
+    const n = this.G.noeuds[id];
+    n.reglages.graphe.nomGroupe = n.reglages.nom;
+    this.pile.push(n.reglages.graphe);
+    this.selection = null;
+    this.cadre();
+    this.dessine();
+  }
+  sortDe(i) {
+    this.pile.length = i + 1;
+    this.selection = null;
+    this.cadre();
+    this.dessine();
+  }
+
+  // --- erreurs ------------------------------------------------------------------------------------------------------------
+
+  // Une erreur de traduction (ErreurGraphe) : la boîte fautive en rouge (dans un groupe : le groupe), et le message.
+  erreur(e) {
+    const id = e?.noeud?.split('/')[0] ?? null;
+    this.erreurNoeud = this.pile.length === 1 ? id : (e?.noeud?.split('/').at(-1) ?? null);
+    this.message.textContent = e ? `${e.message}${id ? ` (boîte ${e.noeud})` : ''}` : '';
+    for (const [k, el2] of Object.entries(this.elements ?? {})) el2.classList.toggle('fautif', k === this.erreurNoeud);
+  }
+  signale(id, texte) {
+    this.message.textContent = texte;
+    clearTimeout(this.attenteMessage);
+    this.attenteMessage = setTimeout(() => { this.message.textContent = ''; }, 4000);
+    void id;
+  }
+
+  // --- réglages -----------------------------------------------------------------------------------------------------------
+
+  dessinePanneau() {
+    if (this.etroit.matches) return;
+    const id = this.selection, n = id && this.G.noeuds[id];
+    if (!n) {
+      this.panneau.replaceChildren(el('div', { class: 'panneau ouvert-noeuds' },
+        el('p', { class: 'aide' }, 'Choisis une boîte pour la régler. Tirer depuis une prise (à droite d\'une boîte) vers une entrée ' +
+          '(à gauche) pour relier ; « + boîte » pour en ajouter ; double-clic sur un groupe pour y entrer ; Suppr pour enlever la boîte ' +
+          'choisie ; Ctrl+Z pour annuler. Dans une boîte, une valeur s\'écrit 15, « 15 ; 30 » ou « 0 à 30 ».')));
+      return;
+    }
+    this.panneau.replaceChildren(el('div', { class: 'panneau ouvert-noeuds' },
+      el('div', { class: 'entete' }, el('strong', {}, BOITES[n.type].titre), el('span', { class: 'proba' }, id),
+        id !== this.G.sortie ? el('button', { type: 'button', class: 'discret', onclick: () => this.supprime(id) }, 'supprimer') : null,
+        n.type === 'groupe' ? el('button', { type: 'button', class: 'discret', onclick: () => this.entreDans(id) }, 'entrer dans le groupe') : null),
+      ...this.champsBoite(id, n)));
+  }
+
+  // Les réglages d'une boîte, avec les champs des panneaux (curseur et valeur).
+  champsBoite(id, n) {
+    const R = n.reglages, o = this.outils, G = this.G;
+    const lies = new Set(G.liens.filter(l => l.vers === id && l.entree.startsWith('reglage:')).map(l => l.entree.slice(8)));
+    const champs = [];
+    for (const [cle, v] of Object.entries(R)) {
+      if (lies.has(cle)) { champs.push(el('div', { class: 'champ' }, el('span', {}, libelle(n.type, cle)), el('span', { class: 'aide' }, 'reliée à une valeur'))); continue; }
+      if (estValeur(v)) {
+        const [, min, max] = REGLAGES[cle] ?? [cle, -10, 10];
+        champs.push(o.champ(libelle(n.type, cle), R, cle, { min, max, pas: ENTIERS.has(cle) ? 1 : 0.001, aleatoire: true,
+          vide: cle === 'sy' ? 'comme x' : undefined }));
+      } else if (cle === 'forme') {
+        const formes = n.type === 'forme' ? Object.keys(FORMES) : Object.keys(FORMES).filter(f => f !== 'ANNEAU' && f !== 'ARC');
+        champs.push(o.choix('forme', formes.map(f => [f, NOMS_FORMES[f] ?? (f === 'ANNEAU' ? 'anneau' : f === 'ARC' ? 'arc' : f)]), R, 'forme', { structure: true }));
+      } else if (cle === 'op') {
+        champs.push(o.choix('opération', OPERATIONS.map(x => [x, x]), R, 'op', { structure: true }));
+      } else if (typeof v === 'boolean') {
+        champs.push(o.caseACocher({ identiques: 'copies identiques', fige: 'figée (tirée une fois)' }[cle] ?? cle, R, cle));
+      } else if (cle === 'couleur' || cle === 'fond') {
+        champs.push(el('div', { class: 'sous-titre' }, cle === 'fond' ? 'fond' : 'couleur'), o.couleur(v, { opacite: cle === 'couleur', teinteAleatoire: true }));
+      } else if (cle === 'recursion') {
+        const recs = Object.entries(G.noeuds).filter(([, x]) => x.type === 'recursion').map(([k]) => [k, `Récursion ${k}`]);
+        champs.push(o.choix('récursion', recs, R, 'recursion', { structure: true }));
+      } else if (cle === 'poids') {
+        champs.push(el('div', { class: 'sous-titre' }, 'poids des entrées'));
+        R.poids.forEach((_, k) => champs.push(o.champ(`entrée ${k + 1}`, R.poids, k, { min: 0, max: 5, pas: 0.05, borne: [0, 1000] })));
+      } else if (cle === 'nom' && n.type === 'groupe') {
+        champs.push(el('label', { class: 'champ' }, el('span', {}, 'nom'),
+          el('input', { value: v, onchange: e => { R.nom = e.target.value; this.modifie(); } })));
+      } else if (cle === 'palette') {
+        champs.push(el('p', { class: 'aide' }, v.length ? `palette : ${v.length} couleurs (remplace la couleur)` : 'palette : aucune'));
+      } else if (n.type === 'rosace' || n.type === 'flocon') {
+        if (cle === 'rosace' || cle === 'branches') champs.push(el('p', { class: 'aide' }, 'Boîte fournie : ses réglages détaillés viendront avec les groupes (étape suivante).'));
+      }
+    }
+    return champs;
+  }
+
+  // --- téléphone : les réglages de toutes les boîtes, rangés par boîte -----------------------------------------------------
+
+  dessineListe() {
+    this.zone.classList.add('cache');
+    const G = this.modele.graphe;
+    const ordre = Object.entries(G.noeuds).sort(([, a], [, b]) => a.x - b.x || a.y - b.y);
+    this.panneau.replaceChildren(
+      el('p', { class: 'aide' }, 'Ce tableau est un graphe de boîtes : on le compose sur ordinateur. Ici, on règle ses boîtes.'),
+      ...ordre.filter(([, n]) => Object.values(n.reglages).some(v => estValeur(v) || (v && v.h !== undefined)))
+        .map(([id, n]) => {
+          const st = sousTitreDe(n);
+          const d = el('details', { class: 'panneau' },
+            el('summary', {}, BOITES[n.type].titre, st ? ` · ${st}` : '', ' ', el('span', { class: 'proba' }, id)));
+          d.append(el('div', {}, ...this.champsBoite(id, n)));
+          return d;
+        }));
+  }
+}

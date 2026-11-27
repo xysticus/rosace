@@ -112,3 +112,54 @@ details.plie > summary { cursor: pointer; }
 .dialogue .case { margin-bottom: 12px; color: var(--discret); }
 .boutons-dialogue { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .boutons-dialogue .principal { background: var(--accent); color: var(--fond); border-color: var(--accent); }
+
+/* éditeur de graphe (mode nœuds) */
+.noeuds { position: relative; overflow: hidden; height: calc(100vh - 90px); min-height: 420px; border: 1px solid var(--bord);
+  border-radius: 8px; background: var(--carte); touch-action: none;
+  background-image: radial-gradient(circle, var(--bord) 1px, transparent 1px); background-size: 24px 24px; }
+body:not(.mode-noeuds) .noeuds { display: none; }
+@media (min-width: 960px) {
+  body.mode-noeuds .atelier { grid-template-columns: minmax(0, 1fr) 400px; }
+  body.mode-noeuds .noeuds { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 8px; }
+  body.mode-noeuds .vue { grid-column: 2; grid-row: 1; position: static; }
+  body.mode-noeuds .editeur { grid-column: 2; grid-row: 2; max-height: none; overflow: visible; }
+}
+.plan { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+svg.liens { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.lien { fill: none; stroke-width: 2.5; }
+.lien.provisoire { stroke-dasharray: 6 4; }
+.lien.type-motif { stroke: #2fb6a4; } .lien.type-nombre { stroke: #9aa0a6; } .lien.type-medaillon { stroke: #e0a030; }
+.noeud { position: absolute; background: var(--champ); border: 1px solid var(--bord); border-radius: 8px; font-size: 12px;
+  box-shadow: 0 2px 8px #0002; user-select: none; }
+.noeud.choisi { outline: 2px solid var(--accent); }
+.noeud.fautif { outline: 2px solid var(--erreur); }
+.noeud.sortie-graphe .titre-noeud::after { content: ' ⏹'; }
+.entete-noeud { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; padding: 5px 14px 5px 9px;
+  border-radius: 7px 7px 0 0; color: #fff; cursor: grab; }
+.titre-noeud { font-weight: 600; }
+.sous-titre-noeud { opacity: 0.85; }
+.id-noeud { margin-left: auto; opacity: 0.6; font-size: 10px; }
+.famille-sources { background: #3d7ea6; } .famille-placer { background: #6b5ca5; } .famille-combiner { background: #a5675c; }
+.famille-recursion { background: #4f9a63; } .famille-fournies { background: #8c8340; } .famille-valeurs { background: #6c7178; }
+.famille-sorties { background: #b8742f; }
+.ligne-noeud { position: relative; display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 12px; min-height: 24px; }
+.ligne-noeud.reglage .cle { flex: 1; color: var(--discret); }
+.valeur-noeud { width: 74px; font-size: 12px; padding: 1px 4px; min-height: 22px; }
+.valeur-liee { color: var(--discret); font-style: italic; }
+.prise { position: absolute; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--champ); cursor: crosshair; z-index: 1; }
+.prise.sortie { right: -7px; top: 50%; transform: translateY(-50%); }
+.ligne-noeud .prise.entree { left: -7px; top: 50%; transform: translateY(-50%); }
+.prise.multiple { border-radius: 3px; }
+.prise.type-motif { background: #2fb6a4; } .prise.type-nombre { background: #9aa0a6; } .prise.type-medaillon { background: #e0a030; }
+.prise:hover { outline: 2px solid var(--accent); }
+.barre-noeuds { position: absolute; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 3; }
+.fil-ariane { font-size: 0.9em; }
+.erreur-noeuds { position: absolute; left: 8px; bottom: 8px; right: 8px; color: var(--erreur); z-index: 3; pointer-events: none; }
+.menu-ajout { position: absolute; left: 8px; top: 48px; z-index: 5; display: flex; flex-direction: column; gap: 2px; max-height: 75%;
+  overflow-y: auto; padding: 8px; background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; box-shadow: 0 6px 20px #0004; }
+.menu-ajout .famille { color: var(--discret); font-size: 0.8em; text-transform: uppercase; margin-top: 6px; }
+.menu-ajout button { text-align: left; border: none; background: none; padding: 3px 6px; min-height: 26px; }
+.menu-ajout button:hover { background: var(--champ); }
+.noeud .deplier { display: block; width: 100%; border: none; border-top: 1px solid var(--bord); border-radius: 0 0 8px 8px; background: none;
+  color: var(--discret); font-size: 11px; min-height: 20px; padding: 1px; cursor: pointer; }
+.noeud .deplier:hover { color: var(--accent); }

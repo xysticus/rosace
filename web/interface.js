@@ -4,7 +4,10 @@
 // « Mes tableaux » sont gardés dans ce navigateur (localStorage) ; l'export JSON et le lien permettent de les emporter.
 
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
-import { OEUVRES, EXEMPLES, compile, copie } from './modele.js';
+import { OEUVRES, EXEMPLES, copie } from './modele.js';
+import { EXEMPLES_NOEUDS, compileTableau, formatDuTableau } from './exemples_noeuds.js';
+import { ErreurGraphe } from './graphe.js';
+import { EditeurNoeuds } from './noeuds.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
 import { encode, decode } from './partage.js';
@@ -29,7 +32,10 @@ const mesTableaux = () => lisStockage(CLE_MES_TABLEAUX, {});
 
 let modele;          // le tableau édité
 let source = null;   // { type: 'oeuvre' | 'exemple', id } | { type: 'perso', nom } | null
-const COLLECTIONS = { oeuvre: OEUVRES, exemple: EXEMPLES };
+const TOUS_EXEMPLES = { ...EXEMPLES, ...EXEMPLES_NOEUDS };
+const COLLECTIONS = { oeuvre: OEUVRES, exemple: TOUS_EXEMPLES };
+// un tableau : ses panneaux (tableau, medaillon, motifs, tours) ou son graphe de boîtes
+const estTableau = m => !!(m && (m.graphe?.noeuds || (m.tableau && m.medaillon && m.motifs && m.tours)));
 
 function message(texte, erreur = false) {
   const m = $('message');
@@ -48,7 +54,7 @@ function remplisListe() {
   s.append(g1);
   const g3 = document.createElement('optgroup');
   g3.label = 'Exemples';
-  for (const [id, o] of Object.entries(EXEMPLES)) g3.append(new Option(o.nom, `exemple:${id}`));
+  for (const [id, o] of Object.entries(TOUS_EXEMPLES)) g3.append(new Option(o.nom, `exemple:${id}`));
   s.append(g3);
   const mes = Object.keys(mesTableaux()).sort((a, b) => a.localeCompare(b, 'fr'));
   if (mes.length) {
@@ -90,7 +96,8 @@ function charge(m, src, graine) {
   if (image) $('original').src = `originaux/${image}`;
   if (!image) $('voirOriginal').checked = false;
   $('original').classList.toggle('cache', !$('voirOriginal').checked);
-  editeur.affiche(modele);
+  document.body.classList.toggle('mode-noeuds', !!modele.graphe);
+  if (modele.graphe) editeurNoeuds.affiche(modele); else editeur.affiche(modele);
   galerie.invalide();
   majListe();
   dessine(); // tout de suite : un tableau qu'on ouvre doit apparaître sans attendre
@@ -111,7 +118,7 @@ function facteurResolution() {
 }
 
 // Rapport hauteur / largeur du tableau (1 : carré).
-const rapport = () => Math.max(0.1, Math.min(10, modele?.tableau.format || 1));
+const rapport = () => Math.max(0.1, Math.min(10, modele ? formatDuTableau(modele) : 1));
 
 function dessine() {
   if (!rendu) return;
@@ -123,9 +130,11 @@ function dessine() {
   const t0 = performance.now();
   let r, gram;
   try {
-    gram = compile(modele);
+    gram = compileTableau(modele);
+    editeurNoeuds.erreur(null);
     r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 12e6 });
   } catch (e) {
+    if (e instanceof ErreurGraphe) editeurNoeuds.erreur(e);
     $('mesures').textContent = `Erreur : ${e.message}`;
     return;
   }
@@ -172,15 +181,15 @@ async function litAdresse() {
   if (p.get('t')) {
     try {
       const m = await decode(p.get('t'));
-      if (!m.tableau || !m.medaillon || !m.motifs || !m.tours) throw new Error('modèle incomplet');
+      if (!estTableau(m)) throw new Error('modèle incomplet');
       charge(m, null);
       return;
     } catch (e) {
       message(`Lien illisible (${e.message}) : œuvre par défaut.`, true);
     }
   }
-  if (EXEMPLES[p.get('exemple')]) {
-    charge(EXEMPLES[p.get('exemple')], { type: 'exemple', id: p.get('exemple') }, p.get('graine') ?? undefined);
+  if (TOUS_EXEMPLES[p.get('exemple')]) {
+    charge(TOUS_EXEMPLES[p.get('exemple')], { type: 'exemple', id: p.get('exemple') }, p.get('graine') ?? undefined);
     return;
   }
   const id = OEUVRES[p.get('oeuvre')] ? p.get('oeuvre') : '3174';
@@ -190,6 +199,7 @@ async function litAdresse() {
 // --- éditeur ------------------------------------------------------------------------------------------------------------
 
 const editeur = new Editeur($('editeur'), () => { majListe(); planifie(); galerie.invalide(); });
+const editeurNoeuds = new EditeurNoeuds($('noeuds'), $('editeur'), () => { majListe(); planifie(); galerie.invalide(); });
 
 const galerie = new Galerie($('galerie'), {
   modele: () => modele,
@@ -307,7 +317,7 @@ async function exportePNG(grand, nom = '') {
     const f = rapport(), L = Math.round(f > 1 ? grand / f : grand), H = Math.round(f > 1 ? grand : grand * f);
     c.width = L; c.height = H;
     if (gl.drawingBufferWidth < L || gl.drawingBufferHeight < H) throw new Error('image trop grande pour ce navigateur');
-    const gram = compile(modele);
+    const gram = compileTableau(modele);
     const r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 40e6 });
     renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
@@ -332,7 +342,7 @@ $('importer').addEventListener('change', async () => {
   if (!f) return;
   try {
     const m = JSON.parse(await f.text());
-    if (!m.tableau || !m.medaillon || !m.motifs || !m.tours) throw new Error('ce n\'est pas un tableau Rosace');
+    if (!estTableau(m)) throw new Error('ce n\'est pas un tableau Rosace');
     charge(m, null);
     message(`Importé : « ${m.nom ?? f.name} ».`);
   } catch (e) {

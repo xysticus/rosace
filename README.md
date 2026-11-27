@@ -24,6 +24,10 @@ des ramifications par paires symétriques, sur un ou plusieurs niveaux ; nombre,
 peuvent être tirés au sort, et chaque segment est dessiné par une tour. Il reprend le flocon des vitres du tableau « hiver »
 d'un autre projet (polyèdres).
 
+**Graphe de boîtes** (en cours, voir [etude_noeuds.md](etude_noeuds.md)) : un médaillon peut aussi se composer en reliant des
+boîtes, à la manière des Geometry Nodes de Blender (exemples « Fleur (nœuds) » et « Flocons alignés (nœuds) ») ; sur
+ordinateur, le graphe s'édite à gauche de l'image ; sur téléphone, on règle seulement ses boîtes.
+
 Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
 (disques, anneaux, pétales pleins ou évidés de cinq formes, perles, satellites qui sont eux-mêmes des rosaces, reliés par des
 rayons, rosace au centre, arcs traversants coupés au cerclage, anneaux de pétales tordus d'un anneau au suivant). Chaque couche

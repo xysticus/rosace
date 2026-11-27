@@ -17,6 +17,9 @@ import { OEUVRES, compile } from './modele.js';
 import { developpePourImage } from './moteur.js';
 import { Galerie } from './galerie.js';
 import { demande } from './dialogue.js';
+import { EditeurNoeuds } from './noeuds.js';
+import { EXEMPLES_NOEUDS, compileTableau } from './exemples_noeuds.js';
+import { ErreurGraphe } from './graphe.js';
 
 const lignes = [];
 let echecs = 0;
@@ -168,6 +171,68 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   [...d.querySelectorAll('button')].find(b => b.textContent === 'Annuler').click();
   rep = await p;
   verifie('dialogue : fermé sans choix', rep.bouton === null);
+}
+
+// éditeur de graphe
+{
+  const zone = document.createElement('div'), panneau = document.createElement('div');
+  zone.className = 'noeuds';
+  zone.style.cssText = 'position:fixed;left:0;top:0;width:1000px;height:700px;z-index:10';
+  document.body.append(zone, panneau);
+  document.body.classList.add('mode-noeuds');
+  let ch = 0;
+  const mod = structuredClone(EXEMPLES_NOEUDS.fleurNoeuds), G = mod.graphe;
+  const en = new EditeurNoeuds(zone, panneau, () => ch++);
+  en.affiche(mod);
+  en.dessineLiens();
+  verifie('graphe : toutes les boîtes', zone.querySelectorAll('.noeud').length === Object.keys(G.noeuds).length);
+  verifie('graphe : tous les liens', zone.querySelectorAll('path.lien').length === G.liens.length);
+  const idEmp = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'empiler');
+  en.ajoute('forme');
+  const idForme = en.selection;
+  en.vue = { x: 0, y: 0, z: 1 }; G.noeuds[idForme].x = 600; G.noeuds[idForme].y = 600; G.noeuds[idEmp].x = 800; G.noeuds[idEmp].y = 600;
+  en.dessine(); en.dessineLiens();
+  const centre = e => { const r = e.getBoundingClientRect(); return { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; };
+  const avant = G.liens.length;
+  en.prise(idForme, 'sortie').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, ...centre(en.prise(idForme, 'sortie')) }));
+  document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, ...centre(en.prise(idEmp, 'motifs')) }));
+  document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, ...centre(en.prise(idEmp, 'motifs')) }));
+  verifie('graphe : lien tiré à la souris', G.liens.length === avant + 1 && G.liens.some(l => l.de === idForme && l.vers === idEmp && l.rang === 3));
+  const idNombre = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'nombre');
+  en.relie(idNombre, idEmp, 'motifs');
+  verifie('graphe : type incompatible refusé', !G.liens.some(l => l.de === idNombre && l.vers === idEmp));
+  const idTr = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'transformer');
+  en.relie(idEmp, idTr, 'motif');
+  verifie('graphe : boucle refusée', !G.liens.some(l => l.de === idEmp && l.vers === idTr));
+  const champX = zone.querySelector(`.noeud[data-noeud="${idTr}"] .valeur-noeud[data-cle="x"]`);
+  const xAvant = G.noeuds[idTr].reglages.x;
+  champX.value = '0,1 à 0,3'; champX.dispatchEvent(new Event('change'));
+  verifie('graphe : valeur modifiée dans la boîte', JSON.stringify(G.noeuds[idTr].reglages.x) === '{"hasard":[0.1,0.3]}');
+  clearTimeout(en.attenteHistorique); en.modifie(); // enregistre l'instantané tout de suite
+  en.annule();
+  verifie('graphe : annuler', mod.graphe.noeuds[idTr].reglages.x === xAvant);
+  en.retablit();
+  verifie('graphe : rétablir', JSON.stringify(mod.graphe.noeuds[idTr].reglages.x) === '{"hasard":[0.1,0.3]}');
+  en.selectionne(idForme); en.supprime(idForme);
+  verifie('graphe : supprimer une boîte et ses liens', !mod.graphe.noeuds[idForme] && !mod.graphe.liens.some(l => l.de === idForme));
+  let rg;
+  try { rg = developpePourImage(compileTableau(mod), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
+  verifie('graphe : le graphe édité se développe', rg && rg.nTours > 0);
+  // erreur : le médaillon n'a plus de motif
+  const idMed = Object.keys(mod.graphe.noeuds).find(k => mod.graphe.noeuds[k].type === 'medaillon');
+  mod.graphe.liens = mod.graphe.liens.filter(l => l.vers !== idMed);
+  try { compileTableau(mod); } catch (e) { if (e instanceof ErreurGraphe) en.erreur(e); }
+  en.dessine();
+  verifie('graphe : la boîte fautive est signalée', zone.querySelector(`.noeud[data-noeud="${idMed}"]`).classList.contains('fautif'));
+  // groupe : entrer, sortir
+  const mf = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds);
+  en.affiche(mf);
+  const idGr = Object.keys(mf.graphe.noeuds).find(k => mf.graphe.noeuds[k].type === 'groupe');
+  en.entreDans(idGr);
+  verifie('graphe : entrer dans un groupe', zone.querySelectorAll('.noeud').length === 7 && zone.querySelectorAll('.fil-ariane button').length === 2);
+  en.sortDe(0);
+  verifie('graphe : revenir au médaillon', zone.querySelectorAll('.noeud').length === Object.keys(mf.graphe.noeuds).length);
+  zone.remove(); panneau.remove(); document.body.classList.remove('mode-noeuds');
 }
 
 let r;

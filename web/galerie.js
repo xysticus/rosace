@@ -3,7 +3,7 @@
 // l'une après l'autre, par un seul contexte WebGL hors écran, puis copiées dans des canevas 2D.
 
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
-import { compile } from './modele.js';
+import { compileTableau } from './exemples_noeuds.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 
 const PAR_LOT = 12;
@@ -82,7 +82,7 @@ export class Galerie {
       if (!location.search.includes('capture')) await new Promise(res => setTimeout(res, 0)); // rend la main entre deux vignettes
       if (jeton !== this.jeton) return; // une autre demande a pris la main
       try {
-        const gram = compile(m, v.g);
+        const gram = compileTableau(m, v.g);
         const r = developpePourImage(gram, { graine: graineDeTexte(v.g), largeur: L, hauteur: H, maxPrims: 4e6 });
         this.rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
         v.toile.getContext('2d').drawImage(this.horsEcran, 0, 0);
