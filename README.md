@@ -3,7 +3,7 @@
 Des tableaux de médaillons à symétrie centrale, dessinés dans le navigateur (Firefox, téléphone), à la manière des œuvres que
 j'écrivais autrefois avec [Context Free](https://www.contextfreeart.org/) (CFDG).
 
-Page : https://xysticus.github.io/rosace/
+Page : https://xysticus.github.io/rosace/ · guide : https://xysticus.github.io/rosace/guide.html
 
 <p align="center"><img src="exemples/imgs/full_3182.jpg" alt="Tableau froid 2 : seize médaillons colorés" width="420"></p>
 

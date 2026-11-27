@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosace : guide</title>
+<meta name="description" content="Guide de Rosace : tableaux de médaillons à symétrie centrale, à la manière de Context Free.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="rosace.css">
+<style>
+  body { padding: 0 16px 48px; }
+  .guide { max-width: 860px; margin: 0 auto; line-height: 1.55; }
+  .guide header { display: block; padding: 18px 0 8px; border-bottom: 1px solid var(--bord); }
+  .guide h1 { font-size: 1.8em; margin: 0 0 4px; }
+  .guide h2 { margin-top: 2.2em; padding-top: 0.6em; border-top: 1px solid var(--bord); font-size: 1.35em; }
+  .guide h3 { margin-top: 1.6em; font-size: 1.08em; }
+  .guide p, .guide li { max-width: 72ch; }
+  .guide figure { margin: 1.2em 0; }
+  .guide figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--bord); border-radius: 6px; }
+  .guide figure.etroite img { max-width: min(100%, 420px); }
+  .guide figcaption { color: var(--discret); font-size: 0.9em; margin-top: 4px; }
+  .guide code, .guide kbd { font: 0.92em ui-monospace, monospace; background: var(--carte); border: 1px solid var(--bord); border-radius: 4px; padding: 0 4px; }
+  .guide table { border-collapse: collapse; margin: 1em 0; width: 100%; font-size: 0.95em; }
+  .guide th, .guide td { border-bottom: 1px solid var(--bord); padding: 5px 8px; text-align: left; vertical-align: top; }
+  .guide th { color: var(--discret); font-weight: 600; }
+  .guide nav.sommaire { background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; padding: 10px 18px; margin: 18px 0; }
+  .guide nav.sommaire ol { margin: 6px 0; padding-left: 1.3em; }
+  .guide .essayer { display: inline-block; margin: 2px 0; padding: 2px 10px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent);
+    text-decoration: none; font-size: 0.92em; }
+  .guide .essayer::before { content: '▶ '; }
+  .guide .note { border-left: 3px solid var(--accent); padding: 4px 12px; background: var(--carte); border-radius: 0 6px 6px 0; }
+  .guide a { color: var(--accent); }
+  .guide .retour { float: right; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<main class="guide">
+<header>
+  <a class="retour" href="index.html">← retour à Rosace</a>
+  <h1>Rosace : guide</h1>
+  <p>Des tableaux de médaillons à symétrie centrale, dessinés dans le navigateur (ordinateur et téléphone), à la manière des
+  œuvres écrites autrefois avec Context Free (CFDG). Tout se règle dans la page ; le hasard est piloté par une graine.</p>
+</header>
+
+<nav class="sommaire" aria-label="Sommaire">
+  <strong>Sommaire</strong>
+  <ol>
+    <li><a href="#premiers-pas">Premiers pas</a></li>
+    <li><a href="#valeurs">Écrire une valeur : fixe ou au hasard</a></li>
+    <li><a href="#tableau">Le tableau : grille, composition libre, pavage, formats</a></li>
+    <li><a href="#medaillons">Les médaillons dans les panneaux</a></li>
+    <li><a href="#chemins">Formes libres : les chemins SVG</a></li>
+    <li><a href="#graphe">Le graphe de boîtes (sur ordinateur)</a></li>
+    <li><a href="#boites">Le catalogue des boîtes</a></li>
+    <li><a href="#telephone">Sur téléphone</a></li>
+    <li><a href="#questions">Questions fréquentes</a></li>
+  </ol>
+</nav>
+
+<!-- ======================================================================================================================= -->
+<h2 id="premiers-pas">1. Premiers pas</h2>
+
+<figure>
+  <img src="guide/accueil.jpg" alt="La page de Rosace : en haut la barre, à gauche le tableau, à droite les panneaux de réglage" width="1100" height="707" loading="lazy">
+  <figcaption>La page : la barre en haut, le tableau à gauche, les réglages à droite (sur téléphone, les réglages sont sous l'image).</figcaption>
+</figure>
+
+<h3>La barre</h3>
+<table>
+  <tr><th>Élément</th><th>Rôle</th></tr>
+  <tr><td><strong>Tableau</strong></td><td>Choisir une œuvre d'origine (les cinq de la galerie Context Free), un exemple, ou un de « Mes tableaux ».
+    Une étoile (<strong>Tableau *</strong>) signale des modifications non enregistrées.</td></tr>
+  <tr><td><strong>Graine</strong> et 🎲</td><td>Le hasard dépend de la graine : la même graine redonne la même image, à toutes les résolutions.
+    🎲 en tire une nouvelle ; tu peux aussi écrire un mot.</td></tr>
+  <tr><td><strong>Galerie</strong></td><td>Le tableau dessiné avec douze autres graines, en vignettes (voir plus bas).</td></tr>
+  <tr><td><strong>Enregistrer</strong></td><td>Garde le tableau dans « Mes tableaux », dans ce navigateur.</td></tr>
+  <tr><td><strong>Lien</strong></td><td>Copie une adresse qui contient <em>tout</em> le tableau : envoie-la, ouvre-la ailleurs, tu retrouves exactement la même image.</td></tr>
+  <tr><td><strong>Plus</strong></td><td>Images PNG (2000 ou 4000 px, ou pour impression A4 / A3 à 300 dpi), « Ouvrir en nœuds », export et import JSON,
+    suppression d'un de « Mes tableaux », résolution de l'aperçu, avertissement avant de perdre des modifications.</td></tr>
+  <tr><td><strong>?</strong></td><td>Ce guide.</td></tr>
+</table>
+
+<h3>La galerie</h3>
+<figure>
+  <img src="guide/galerie.jpg" alt="La galerie : douze vignettes du même tableau avec des graines différentes" width="1100" height="369" loading="lazy">
+  <figcaption>Un clic sur une vignette prend sa graine ; ☆ la garde dans le tableau (elle suit le lien et l'enregistrement, et revient en tête de la galerie).
+    « Encore » ajoute douze graines.</figcaption>
+</figure>
+
+<h3>Garder son travail</h3>
+<ul>
+  <li><strong>Enregistrer</strong> : dans « Mes tableaux » (stockage du navigateur, sur cet appareil seulement).</li>
+  <li><strong>Lien</strong> : la façon la plus simple d'emporter un tableau d'un appareil à l'autre.</li>
+  <li><strong>Plus › Exporter en JSON</strong> : un fichier à garder ou à envoyer ; « Importer un JSON » le rouvre.</li>
+</ul>
+<p class="note">Si tu choisis un autre tableau alors que des modifications ne sont pas enregistrées, Rosace te le demande :
+« Enregistrer d'abord », « Perdre les modifications » ou « Annuler ». « Ne plus demander » se rétablit dans le menu Plus.</p>
+
+<!-- ======================================================================================================================= -->
+<h2 id="valeurs">2. Écrire une valeur : fixe ou au hasard</h2>
+<p>Presque chaque réglage a un curseur et une case. Dans la case, tu peux écrire :</p>
+<table>
+  <tr><th>Tu écris</th><th>Cela veut dire</th></tr>
+  <tr><td><code>15</code></td><td>la valeur 15 (virgule ou point décimal : <code>0,75</code> ou <code>0.75</code>)</td></tr>
+  <tr><td><code>15 ; 30</code></td><td>une valeur tirée au hasard parmi celles-ci (une liste plus longue marche aussi : <code>3 ; 4 ; 5 ; 6 ; 6 ; 8</code>,
+    et une valeur répétée a plus de chances)</td></tr>
+  <tr><td><code>0 à 30</code></td><td>une valeur tirée au hasard entre 0 et 30 (<code>0..30</code> aussi)</td></tr>
+</table>
+<p>Une valeur au hasard est tirée à chaque fois qu'elle sert : chaque pétale, chaque médaillon peut avoir la sienne. Quand la
+valeur est au hasard, le curseur disparaît et la case s'élargit.</p>
+
+<!-- ======================================================================================================================= -->
+<h2 id="tableau">3. Le tableau : grille, composition libre, pavage, formats</h2>
+<p>Le panneau <strong>Tableau</strong> règle la disposition des médaillons et le fond.</p>
+<ul>
+  <li><strong>Grille</strong> : lignes, colonnes, pas.</li>
+  <li><strong>Composition libre</strong> : des médaillons de tailles diverses posés au hasard sans se chevaucher (nombre, tailles mini et maxi,
+    zone, écart, rayon d'un médaillon de taille 1).</li>
+  <li><strong>Pavage (papier peint)</strong> : un des 17 groupes de papier peint (p1, p2, pm… p6m), la maille, le nombre de mailles ;
+    « médaillons identiques » pour une vraie symétrie. Cocher <strong>tuile périodique</strong> cadre la vue sur une tuile qui se raccorde sans couture
+    (papier peint, tissu, fond d'écran) : l'export PNG la donne, et la page la montre répétée sous l'image. Un réseau oblique n'a pas de tuile
+    rectangulaire (sauf à angle droit).</li>
+  <li><strong>Format</strong> : carré, 16:9, 4:3, A4/A3, en portrait ou en paysage, ou un rapport libre.</li>
+  <li><strong>Marge</strong>, et <strong>recadrer</strong> : la largeur de la vue (0 : tout le dessin).</li>
+</ul>
+<p><a class="essayer" href="index.html#exemple=papier">Papier peint (p6m)</a>
+  <a class="essayer" href="index.html#exemple=pierre">Rosaces de pierre (composition libre)</a></p>
+<figure>
+  <img src="guide/papier-peint.jpg" alt="Un pavage hexagonal de flocons, et ses réglages" width="1100" height="786" loading="lazy">
+  <figcaption>Un papier peint : des flocons identiques pavés selon le groupe p6m, recadré en rectangle.</figcaption>
+</figure>
+
+<!-- ======================================================================================================================= -->
+<h2 id="medaillons">4. Les médaillons dans les panneaux</h2>
+<p>Dans le panneau <strong>Médaillon : départ</strong>, le <strong>type</strong> de médaillon, puis la rotation, l'échelle et la couleur de départ.
+Une <strong>palette</strong> (des couleurs avec un poids chacune) remplace la couleur : chaque médaillon en tire une.</p>
+
+<h3>Couronnes et récursion (CFDG)</h3>
+<p>C'est le modèle des œuvres d'origine. Un médaillon dessine une ou des <strong>couronnes</strong> (un motif répété en tournant), puis se relance
+en plus petit (la <strong>suite</strong> : échelle, rotation, couche, dérive de couleur), jusqu'à moins d'un pixel. Plusieurs <strong>versions</strong>
+sont tirées au sort selon leur poids (le pourcentage s'affiche).</p>
+<ul>
+  <li><strong>Couronnes fixes</strong> : dessinées une fois, sous le médaillon, avec leur propre couleur.</li>
+  <li><strong>Motifs</strong> : ce que répète une couronne ; des tours posées (position, rotation, échelle) ; plusieurs versions au hasard.
+    Le bouton « gabarit » pose une grande tour et trois petites aux sommets, comme dans les œuvres d'origine.</li>
+  <li><strong>Tours</strong> : une forme (triangle, disque, carré…) redessinée en se réduisant (la <strong>raison</strong>), un peu plus haut,
+    avec une couleur qui dérive : c'est ce qui donne les dégradés.</li>
+</ul>
+<p><a class="essayer" href="index.html#oeuvre=3174">Flocons alignés (3174)</a>
+  <a class="essayer" href="index.html#oeuvre=3182">Tableau froid 2 (3182)</a>
+  <a class="essayer" href="index.html#oeuvre=3189">Fleurs des champs (3189)</a></p>
+<p class="note">Une <strong>dérive</strong> est relative : +0,1 rapproche de 1 de 10 % de ce qui reste ; −0,1 rapproche de 0. En teinte, c'est un
+décalage en degrés.</p>
+
+<h3>Flocon à branches</h3>
+<figure>
+  <img src="guide/flocon.jpg" alt="Une grille de flocons à branches, tous différents et tous symétriques" width="1100" height="786" loading="lazy">
+  <figcaption>Six bras identiques, des ramifications par paires symétriques : chaque flocon est différent, chacun est symétrique.</figcaption>
+</figure>
+<p>Panneau <strong>Flocon : branches</strong> : nombre de bras, largeur, cœur, <strong>niveaux</strong> (les ramifications en portent d'autres),
+et pour les ramifications le nombre (<code>2 ; 3 ; 4</code>), la position (<code>0,3 à 0,85</code>), la longueur, l'angle, la finesse.
+Chaque segment est dessiné par une tour (le trait).</p>
+<p><a class="essayer" href="index.html#exemple=flocon">Flocons à branches</a></p>
+
+<h3>Rosace en couches</h3>
+<figure class="etroite">
+  <img src="guide/rosace-couches.jpg" alt="Le panneau Rosaces : une pile de couches" width="560" height="1260" loading="lazy">
+  <figcaption>Une rosace est une pile de couches, de la plus basse à la plus haute.</figcaption>
+</figure>
+<p>Une rosace (rayon 1) empile des <strong>couches</strong> ; chacune a sa <strong>présence</strong> (probabilité d'être dessinée), son
+<strong>relief</strong> (une tour) et sa dérive de couleur. Deux ordres de symétrie : <strong>pétales</strong> (pétales et perles) et
+<strong>satellites</strong> (satellites, arcs).</p>
+<table>
+  <tr><th>Couche</th><th>Ce qu'elle dessine</th></tr>
+  <tr><td>disque, anneau</td><td>un disque, un anneau (rayon, largeur)</td></tr>
+  <tr><td>trou</td><td>un disque de la couleur du fond (pour « percer » les couches dessous)</td></tr>
+  <tr><td>pétales</td><td>une couronne de pétales (cinq formes, ou un chemin SVG : pétales libres), pleins ou évidés, en moulinet, alternés</td></tr>
+  <tr><td>perles</td><td>des perles en cercle</td></tr>
+  <tr><td>satellites</td><td>d'autres rosaces autour, reliées par des rayons (une rosace peut se répéter elle-même en plus petit)</td></tr>
+  <tr><td>rosace au centre</td><td>une autre rosace au centre</td></tr>
+  <tr><td>arcs</td><td>des anneaux décentrés coupés au cerclage</td></tr>
+  <tr><td>anneaux de pétales</td><td>des anneaux de pétales de l'extérieur vers le centre, tordus d'un anneau au suivant</td></tr>
+  <tr><td>flocon à branches</td><td>un flocon posé dans la rosace</td></tr>
+  <tr><td>chemin SVG</td><td>un chemin (filet, motif libre), rempli ou tracé, répété autour du centre</td></tr>
+</table>
+<p>Les flèches ↑ ↓ déplacent une couche dans la pile.</p>
+<p><a class="essayer" href="index.html#exemple=pierre">Rosaces de pierre</a>
+  <a class="essayer" href="index.html#exemple=petales">Rosaces de pétales</a>
+  <a class="essayer" href="index.html#exemple=glace">Médaillons de glace</a>
+  <a class="essayer" href="index.html#exemple=libres">Rosaces libres</a></p>
+
+<!-- ======================================================================================================================= -->
+<h2 id="chemins">5. Formes libres : les chemins SVG</h2>
+<figure>
+  <img src="guide/rosaces-libres.jpg" alt="Des rosaces aux pétales dessinés en SVG, avec un filet ondulé" width="700" height="667" loading="lazy">
+  <figcaption>Des pétales dessinés en SVG (certains évidés) et un filet ondulé tracé.</figcaption>
+</figure>
+<p>Une forme dessinée dans <strong>Inkscape</strong> (ou tout logiciel de dessin vectoriel) se colle dans Rosace :</p>
+<ol>
+  <li>Dans Inkscape, choisis le chemin, puis <strong>Édition › Éditeur XML</strong>.</li>
+  <li>Copie la valeur de l'attribut <code>d</code> (elle commence par <code>M</code> ou <code>m</code>).</li>
+  <li>Colle-la dans une boîte <strong>Chemin</strong> du graphe, dans une couche <strong>chemin SVG</strong> d'une rosace, ou dans des
+    <strong>pétales</strong> de forme « chemin SVG ».</li>
+</ol>
+<figure>
+  <img src="guide/chemin.jpg" alt="Une boîte Chemin choisie dans le graphe : son aperçu et la zone où coller le chemin SVG" width="1200" height="920" loading="lazy">
+  <figcaption>Dans le graphe, la boîte Chemin : son aperçu, et la zone où coller l'attribut d.</figcaption>
+</figure>
+<p>Le chemin est recadré automatiquement dans le carré unité. Il peut être <strong>rempli</strong>, ou <strong>tracé</strong> (épaisseur,
+jointures arrondies, en onglet ou en biseau, extrémités arrondies, plates ou carrées). Son relief fonctionne comme pour les autres
+formes : un remplissage s'éclaire vers son centre, un trait vers sa ligne médiane.</p>
+<p class="note">Un chemin qui se recoupe lui-même n'est pas rempli exactement (règle « non nulle ») ; les sous-chemins intérieurs sont des trous.</p>
+
+<!-- ======================================================================================================================= -->
+<h2 id="graphe">6. Le graphe de boîtes (sur ordinateur)</h2>
+<figure>
+  <img src="guide/graphe.jpg" alt="L'éditeur de graphe : des boîtes reliées à gauche, l'image et les réglages de la boîte choisie à droite" width="1200" height="760" loading="lazy">
+  <figcaption>À gauche, le graphe ; à droite, l'image, l'aperçu de la boîte choisie et ses réglages.</figcaption>
+</figure>
+<p>Un médaillon peut aussi se composer en reliant des <strong>boîtes</strong>, à la manière des Geometry Nodes de Blender. Chaque boîte fait une
+chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Grille, Composition libre ou Pavage).</p>
+<p><a class="essayer" href="index.html#exemple=fleurNoeuds">Fleur (nœuds)</a>
+  <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a>
+  <a class="essayer" href="index.html#exemple=cheminsNoeuds">Chemins (nœuds)</a>
+  <a class="essayer" href="index.html#exemple=pavageNoeuds">Pavage et frise (nœuds)</a></p>
+
+<h3>Se déplacer, relier</h3>
+<ul>
+  <li><strong>Déplacer le graphe</strong> : tirer le fond ; <strong>zoomer</strong> : la molette ; <strong>⤢</strong> : tout voir.</li>
+  <li><strong>Relier</strong> : tirer une sortie (à droite d'une boîte) vers une entrée (à gauche). Les couleurs des prises disent leur type :
+    vert pour un motif, gris pour un nombre, orange pour un médaillon ; une prise carrée accepte plusieurs liens.</li>
+  <li>Tirer depuis une entrée déjà reliée <strong>détache</strong> le lien ; lâché dans le vide, il est supprimé.</li>
+  <li>Un type incompatible ou une boucle est refusé, avec un message. Une boîte mal branchée passe en rouge.</li>
+</ul>
+
+<h3>Régler</h3>
+<ul>
+  <li>Les réglages numériques s'écrivent <strong>dans la boîte</strong> (<code>15</code>, <code>15 ; 30</code>, <code>0 à 30</code>) ; chacun a une prise
+    pour y brancher une valeur (boîtes Nombre, Calcul, Index de copie). Seuls les réglages modifiés ou reliés sont montrés ; « … » déplie les autres.</li>
+  <li>Choisir une boîte montre à droite son <strong>aperçu</strong> (ce qu'elle dessine, seule) et tous ses réglages.</li>
+  <li>Une valeur <strong>figée</strong> est tirée une fois (par exemple le nombre de pétales d'un médaillon) ; sinon elle est tirée pour chaque copie.</li>
+</ul>
+
+<h3>Éditer</h3>
+<table>
+  <tr><th>Action</th><th>Comment</th></tr>
+  <tr><td>Ajouter une boîte</td><td><strong>+ boîte</strong>, par familles</td></tr>
+  <tr><td>Choisir plusieurs boîtes</td><td><kbd>Maj</kbd>+clic, ou <kbd>Maj</kbd>+tirer un rectangle sur le fond ; elles se déplacent ensemble</td></tr>
+  <tr><td>Supprimer</td><td><kbd>Suppr</kbd></td></tr>
+  <tr><td>Annuler, rétablir</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd> (ou ↶ ↷)</td></tr>
+  <tr><td>Copier, coller, dupliquer</td><td><kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd>, <kbd>Ctrl</kbd>+<kbd>D</kbd> (on peut coller dans un autre tableau)</td></tr>
+  <tr><td>Grouper, dégrouper</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd>, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> (ou les boutons) ; double-clic pour entrer dans un groupe,
+    le fil d'Ariane pour revenir</td></tr>
+  <tr><td>Ranger</td><td><strong>Réorganiser</strong> : les boîtes en colonnes jusqu'à la sortie</td></tr>
+</table>
+
+<h3>Groupes et entrées de groupe</h3>
+<p>Un groupe met plusieurs boîtes dans une seule, réutilisable. Les boîtes qui n'alimentent que la sélection y entrent d'elles-mêmes.
+Dans un groupe, une boîte <strong>Entrée du groupe</strong> (un nom, une valeur par défaut) ajoute une prise réglable à la boîte du groupe,
+comme dans Blender ; si tu groupes des boîtes qui reçoivent une valeur de l'extérieur, l'entrée est créée toute seule.</p>
+
+<h3>Ouvrir un tableau en nœuds</h3>
+<p><strong>Plus › Ouvrir en nœuds</strong> traduit n'importe quel tableau des panneaux en graphe, avec la même image : c'est la meilleure façon
+de voir comment il est construit, puis de le transformer.</p>
+
+<figure>
+  <img src="guide/pavage-frise.jpg" alt="Un graphe avec un fond pavé, une frise en cadre et des fleurs" width="1200" height="760" loading="lazy">
+  <figcaption>Un fond pavé (Pavage p4g), un cadre (Frise) branchés sur l'entrée « décor » de la Grille, et des fleurs par-dessus.</figcaption>
+</figure>
+
+<!-- ======================================================================================================================= -->
+<h2 id="boites">7. Le catalogue des boîtes</h2>
+<table>
+  <tr><th>Famille</th><th>Boîte</th><th>Rôle</th></tr>
+  <tr><td rowspan="3">Sources</td><td>Forme</td><td>une forme seule (triangle, disque, carré, pétale, goutte, losange, éventail, lance, anneau, arc)</td></tr>
+  <tr><td>Tour</td><td>une forme en dégradé (raison, couche par étage, dérive de couleur)</td></tr>
+  <tr><td>Chemin</td><td>un chemin SVG, rempli ou tracé, avec relief</td></tr>
+  <tr><td rowspan="8">Placer</td><td>Transformer</td><td>position, rotation, échelle (ou largeur et hauteur), couche, couleur (relative ou absolue)</td></tr>
+  <tr><td>Répéter en cercle</td><td>n copies en tournant (copies identiques ou variées)</td></tr>
+  <tr><td>Répéter en ligne, en grille</td><td>des copies alignées ; colonnes × lignes</td></tr>
+  <tr><td>Placer aux sommets</td><td>aux sommets d'un polygone, tournées vers l'extérieur ou non</td></tr>
+  <tr><td>Symétrie</td><td>cyclique Cn ou diédrale Dn</td></tr>
+  <tr><td>Miroir</td><td>le motif et son reflet</td></tr>
+  <tr><td>Pavage</td><td>un des 17 groupes de papier peint (pour un fond)</td></tr>
+  <tr><td>Frise</td><td>un des 7 groupes de frise, en ligne ou en cadre (avec les coins)</td></tr>
+  <tr><td rowspan="3">Combiner</td><td>Empiler</td><td>plusieurs motifs, dans l'ordre des couches</td></tr>
+  <tr><td>Au hasard</td><td>une entrée tirée au sort selon des poids (les versions de CFDG)</td></tr>
+  <tr><td>Présence</td><td>le motif, avec une probabilité</td></tr>
+  <tr><td rowspan="3">Récursion et groupes</td><td>Récursion et Suite</td><td>le motif se redessine en plus petit (la Suite, transformée, désigne la récursion)</td></tr>
+  <tr><td>Groupe</td><td>un sous-graphe réutilisable</td></tr>
+  <tr><td>Entrée du groupe</td><td>une prise réglable sur la boîte du groupe</td></tr>
+  <tr><td rowspan="2">Fournies</td><td>Rosace</td><td>les rosaces en couches, réglées avec les panneaux habituels</td></tr>
+  <tr><td>Flocon à branches</td><td>le flocon, réglé comme dans les panneaux</td></tr>
+  <tr><td rowspan="3">Valeurs</td><td>Nombre</td><td>une valeur (fixe ou au hasard ; figée ou par copie)</td></tr>
+  <tr><td>Calcul</td><td>plus, moins, fois, div, min, max, mod, arrondi, sin, cos</td></tr>
+  <tr><td>Index de copie</td><td>le rang de la copie dans une répétition (pour varier ou alterner)</td></tr>
+  <tr><td rowspan="4">Sorties</td><td>Médaillon</td><td>rotation, échelle, couleur ou palette du médaillon</td></tr>
+  <tr><td>Grille</td><td>lignes, colonnes, pas, fond, format, recadrer ; entrée « décor » (fond, cadre)</td></tr>
+  <tr><td>Composition libre</td><td>tailles diverses sans chevauchement ; entrée « décor »</td></tr>
+  <tr><td>Pavage (tableau)</td><td>tout le tableau en papier peint, tuile périodique possible</td></tr>
+</table>
+
+<!-- ======================================================================================================================= -->
+<h2 id="telephone">8. Sur téléphone</h2>
+<figure class="etroite">
+  <img src="guide/telephone.jpg" alt="Rosace sur un écran de téléphone : l'image, puis les réglages des boîtes" width="420" height="1300" loading="lazy">
+  <figcaption>Sur téléphone, un tableau en graphe se règle boîte par boîte, sous l'image.</figcaption>
+</figure>
+<ul>
+  <li>Tout fonctionne : tableaux, panneaux, graine, galerie, enregistrer, lien, export.</li>
+  <li>Un tableau en <strong>graphe</strong> ne se compose pas sur téléphone (l'écran est trop petit) : on règle ses boîtes, rangées de gauche à droite ;
+    un groupe montre ses entrées puis ses boîtes intérieures. Chaque boîte se reconnaît à ses premiers réglages.</li>
+  <li>L'export A3 (4961 px) peut dépasser ce que le téléphone accepte : un message le dit alors.</li>
+</ul>
+
+<!-- ======================================================================================================================= -->
+<h2 id="questions">9. Questions fréquentes</h2>
+<h3>Pourquoi une étoile après « Tableau » ?</h3>
+<p>Le tableau affiché a des modifications qui ne sont enregistrées nulle part. Pour les garder : Enregistrer, Lien ou export JSON.</p>
+<h3>Le lien est très long.</h3>
+<p>Il contient tout le tableau, compressé ; un graphe donne un lien plus long. Les messageries le coupent parfois : l'export JSON est alors plus sûr.</p>
+<h3>Les œuvres d'origine sont-elles identiques à celles de la galerie Context Free ?</h3>
+<p>Les règles, les couleurs, les grilles et l'ordre de dessin sont les mêmes ; les tirages au hasard non (le générateur de Context Free est
+différent). « voir l'original » montre l'image de la galerie à côté.</p>
+<h3>L'image est lente ou incomplète.</h3>
+<p>« plafond atteint » sous l'image : une récursion ne rétrécit pas assez (une raison ou une échelle trop proche de 1), ou le tableau est immense.
+Les copies identiques (symétries, pavages) sont dessinées par le processeur graphique et ne coûtent presque rien.</p>
+<h3>Un message d'erreur rouge apparaît sous l'image.</h3>
+<p>Il dit ce qui ne va pas (dans un graphe, la boîte fautive est en rouge). Si c'est une erreur inattendue, son texte aide à la corriger : envoie-le.</p>
+<h3>La page affiche une ancienne version.</h3>
+<p>Recharge avec <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>R</kbd> : le navigateur gardait d'anciens fichiers.</p>
+
+<p style="margin-top: 3em; color: var(--discret)">Rosace, xysticus. Code sous licence MIT, œuvres et textes sous licence CC BY 4.0.
+<a href="https://github.com/xysticus/rosace">Le dépôt sur GitHub</a>.</p>
+</main>
+</body>
+</html>

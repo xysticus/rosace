@@ -32,7 +32,8 @@ jobs:
       - name: Assemble le site
         run: |
           mkdir _site
-          cp web/index.html web/rosace.css web/favicon.svg web/*.js _site/
+          cp web/index.html web/guide.html web/rosace.css web/favicon.svg web/*.js _site/
+          mkdir _site/guide && cp web/guide/*.jpg _site/guide/
           mkdir _site/originaux && cp -L web/originaux/*.jpg _site/originaux/
 
       - uses: actions/configure-pages@v5

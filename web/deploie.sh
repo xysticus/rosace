@@ -15,7 +15,8 @@ fi
 # seulement les fichiers de la page, dans un dossier à part : --delete retire du serveur ce qui n'y est plus
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-cp index.html rosace.css favicon.svg ./*.js "$STAGE/"
+cp index.html guide.html rosace.css favicon.svg ./*.js "$STAGE/"
+mkdir "$STAGE/guide" && cp guide/*.jpg "$STAGE/guide/"
 mkdir "$STAGE/originaux" && cp -L originaux/*.jpg "$STAGE/originaux/"
 
 HOTE="${CIBLE%%:*}"
