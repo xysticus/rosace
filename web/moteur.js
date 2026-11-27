@@ -16,8 +16,11 @@
 //   appel  : { regle: "nom" } ou { forme: "TRIANGLE" | "CIRCLE" | "SQUARE" },
 //            t : ajustements { x, y, z, r, s (ou [sx, sy]), f, skew, h, sat, b, a }, dans l'ordre canonique de CFDG
 //                (translation, rotation, échelle) quel que soit l'ordre d'écriture,
-//            repete : { n, t } : n copies, la i-ème avec l'ajustement t appliqué i fois (« 4*{y 1.2} » ou « loop 4 [y 1.2] »)
-//   valeurs : nombre, { choix: [...] }, { hasard: [min, max] }, { var: "nom" }, { plus: [...] }
+//            repete : { n, t, memeGraine } : n copies, la i-ème avec l'ajustement t appliqué i fois (« 4*{y 1.2} » ou
+//                     « loop 4 [y 1.2] ») ; memeGraine : toutes les copies ont la même graine, donc les mêmes tirages
+//                     (des copies identiques : les six bras d'un flocon),
+//            params : { nom: valeur } transmis à la règle appelée, qui les lit comme des variables (CFDG 3 : shape f(x))
+//   valeurs : nombre, { choix: [...] }, { hasard: [min, max] }, { var: "nom" }, { plus: [...] }, { fois: [...] }
 
 export const FORMES = { TRIANGLE: 0, CIRCLE: 1, SQUARE: 2 };
 
@@ -57,7 +60,7 @@ function tireur(graine) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// Valeurs : nombre, ou { choix: [...] } (un au hasard), { hasard: [min, max] }, { var: "nom" }, { plus: [v, v, ...] }
+// Valeurs : nombre, ou { choix: [...] } (un au hasard), { hasard: [min, max] }, { var: "nom" }, { plus: [v, ...] }, { fois: [v, ...] }
 
 function evalue(v, tire, vars) {
   if (typeof v === 'number') return v;
@@ -69,6 +72,7 @@ function evalue(v, tire, vars) {
     return vars[v.var];
   }
   if (v.plus) return v.plus.reduce((s, x) => s + evalue(x, tire, vars), 0);
+  if (v.fois) return v.fois.reduce((s, x) => s * evalue(x, tire, vars), 1);
   throw new Error(`valeur incomprise : ${JSON.stringify(v)}`);
 }
 const estConstante = v => typeof v === 'number' || (Array.isArray(v) && v.every(x => typeof x === 'number'));
@@ -180,7 +184,7 @@ class Sortie {
 // développe pas (CFDG : 0,3 pixel). Renvoie { tours (Float32Array), nTours, nPrims, boite, zmin, zmax, coupe }.
 export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds = 2e6, tours = analyse(gram) } = {}) {
   const sortie = new Sortie();
-  const pile = [{ regle: gram.depart, M: IDENTITE, c: NOIR, z: 0, g: graine >>> 0 }];
+  const pile = [{ regle: gram.depart, M: IDENTITE, c: NOIR, z: 0, g: graine >>> 0, p: null }];
   let coupe = false, noeuds = 0;
   const logSeuil = Math.log(seuil);
 
@@ -207,7 +211,7 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
       let u = tire() * total;
       for (v of versions) { u -= v.poids ?? 1; if (u < 0) break; }
     }
-    const vars = {};
+    const vars = { ...nd.p };
     if (v.vars) for (const k in v.vars) vars[k] = evalue(v.vars[k], tire, vars);
 
     const enfants = [];
@@ -217,16 +221,17 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
       let Mr = IDENTITE, zr = 0, cRep = null;
       if (ap.repete) cRep = ajustement(evalueT(ap.repete.t || {}, tire, vars));
       let cBase = nd.c;
+      const rangCommun = ap.repete?.memeGraine ? rang++ : -1;
       for (let i = 0; i < n; i++) {
         const aj = ajustement(evalueT(ap.t || {}, tire, vars)); // réévalué à chaque tour de boucle, comme CFDG
         const M = compose(compose(nd.M, Mr), aj.m);
         const c = ajusteCouleur(cBase, aj);
         const z = nd.z + zr + aj.z;
-        const g = combine(nd.g, rang++);
+        const g = combine(nd.g, rangCommun >= 0 ? rangCommun : rang++);
         if (ap.forme) {
           sortie.ajoute(M, IDENTITE, 1, 0, z, 0, c, 0, 0, 0, 0, 1, FORMES[ap.forme]);
         } else if (taille(M) >= seuil) {
-          enfants.push({ regle: ap.regle, M, c, z, g });
+          enfants.push({ regle: ap.regle, M, c, z, g, p: ap.params ? evalueT(ap.params, tire, vars) : null });
         }
         if (cRep) { Mr = compose(Mr, cRep.m); cBase = ajusteCouleur(cBase, cRep); zr += cRep.z; }
       }

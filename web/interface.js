@@ -4,7 +4,7 @@
 // « Mes tableaux » sont gardés dans ce navigateur (localStorage) ; l'export JSON et le lien permettent de les emporter.
 
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
-import { OEUVRES, compile, copie } from './modele.js';
+import { OEUVRES, EXEMPLES, compile, copie } from './modele.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
 import { encode, decode } from './partage.js';
@@ -26,7 +26,8 @@ const mesTableaux = () => lisStockage(CLE_MES_TABLEAUX, {});
 // --- état ---------------------------------------------------------------------------------------------------------------
 
 let modele;          // le tableau édité
-let source = null;   // { type: 'oeuvre', id } | { type: 'perso', nom } | null
+let source = null;   // { type: 'oeuvre' | 'exemple', id } | { type: 'perso', nom } | null
+const COLLECTIONS = { oeuvre: OEUVRES, exemple: EXEMPLES };
 
 function message(texte, erreur = false) {
   const m = $('message');
@@ -43,6 +44,10 @@ function remplisListe() {
   g1.label = 'Œuvres d\'origine';
   for (const [id, o] of Object.entries(OEUVRES)) g1.append(new Option(`${o.nom} (${id})`, `oeuvre:${id}`));
   s.append(g1);
+  const g3 = document.createElement('optgroup');
+  g3.label = 'Exemples';
+  for (const [id, o] of Object.entries(EXEMPLES)) g3.append(new Option(o.nom, `exemple:${id}`));
+  s.append(g3);
   const mes = Object.keys(mesTableaux()).sort((a, b) => a.localeCompare(b, 'fr'));
   if (mes.length) {
     const g2 = document.createElement('optgroup');
@@ -58,12 +63,12 @@ function remplisListe() {
 const sansGraine = m => JSON.stringify({ ...m, graine: undefined });
 function estModifie() {
   if (!source) return true;
-  const ref = source.type === 'oeuvre' ? OEUVRES[source.id] : mesTableaux()[source.nom];
+  const ref = source.type === 'perso' ? mesTableaux()[source.nom] : COLLECTIONS[source.type][source.id];
   return !ref || sansGraine(ref) !== sansGraine(modele);
 }
 function majListe() {
   const modifie = estModifie();
-  $('tableau').value = modifie ? 'modifie' : `${source.type}:${source.type === 'oeuvre' ? source.id : source.nom}`;
+  $('tableau').value = modifie ? 'modifie' : `${source.type}:${source.type === 'perso' ? source.nom : source.id}`;
   $('supprimer').disabled = source?.type !== 'perso';
 }
 
@@ -118,8 +123,14 @@ function dessine() {
     (m.transparent ? ' · transparences triées' : '');
   // ?capture : montre le contenu du canevas dans une image (les captures d'écran sans affichage ne voient pas WebGL)
   if (location.search.includes('capture')) {
-    $('original').src = toile.toDataURL();
-    $('original').classList.remove('cache');
+    let copie2d = document.getElementById('capture');
+    if (!copie2d) {
+      copie2d = document.createElement('canvas');
+      copie2d.id = 'capture';
+      toile.after(copie2d);
+    }
+    copie2d.width = copie2d.height = cote;
+    copie2d.getContext('2d').drawImage(toile, 0, 0); // synchrone, et un canevas 2D est vu par les captures
   }
 }
 
@@ -132,8 +143,8 @@ function planifie(immediat = false) {
 }
 
 async function adresse() {
-  if (source?.type === 'oeuvre' && !estModifie()) {
-    return '#' + new URLSearchParams({ oeuvre: source.id, graine: modele.graine });
+  if ((source?.type === 'oeuvre' || source?.type === 'exemple') && !estModifie()) {
+    return '#' + new URLSearchParams({ [source.type]: source.id, graine: modele.graine });
   }
   return '#t=' + (await encode(modele));
 }
@@ -153,6 +164,10 @@ async function litAdresse() {
       message(`Lien illisible (${e.message}) : œuvre par défaut.`, true);
     }
   }
+  if (EXEMPLES[p.get('exemple')]) {
+    charge(EXEMPLES[p.get('exemple')], { type: 'exemple', id: p.get('exemple') }, p.get('graine') ?? undefined);
+    return;
+  }
   const id = OEUVRES[p.get('oeuvre')] ? p.get('oeuvre') : '3174';
   charge(OEUVRES[id], { type: 'oeuvre', id }, p.get('graine') ?? undefined);
 }
@@ -166,7 +181,7 @@ const editeur = new Editeur($('editeur'), () => { majListe(); planifie(); });
 $('tableau').addEventListener('change', () => {
   const [type, ...reste] = $('tableau').value.split(':');
   const cle = reste.join(':');
-  if (type === 'oeuvre') charge(OEUVRES[cle], { type, id: cle });
+  if (type === 'oeuvre' || type === 'exemple') charge(COLLECTIONS[type][cle], { type, id: cle });
   else if (type === 'perso' && mesTableaux()[cle]) charge(mesTableaux()[cle], { type, nom: cle });
 });
 $('graine').addEventListener('change', () => { modele.graine = $('graine').value; majListe(); planifie(); });
@@ -273,4 +288,4 @@ let attenteTaille;
 addEventListener('resize', () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => planifie(), 200); });
 
 remplisListe();
-litAdresse();
+await litAdresse(); // attendre ici retarde l'événement load : utile aux captures d'écran (?capture)

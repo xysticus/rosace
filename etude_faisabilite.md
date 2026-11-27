@@ -222,6 +222,19 @@ couronnes fixes, motifs, tours) et le compile en grammaire pour le moteur ; les 
 
 Les carrés invisibles de 1550 (qui fixaient le cadrage) sont remplacés par une marge équivalente.
 
+### 8 ter. Le flocon à branches (2026-11-27)
+
+Fait (étape 5), d'après le flocon des vitres du tableau « hiver » de poly-ia-test : six bras identiques autour d'un cœur (trois
+plats croisés), 2 à 4 ramifications par branche entre 30 et 85 % de sa longueur, par paires à ±60°, de longueur 0,35 à 0,6 fois
+ce qui reste de la branche. Ici, sur plusieurs niveaux si l'on veut (les ramifications en portent d'autres), et chaque segment
+est une tour de carrés (dégradé glacé). C'est un second type de médaillon (`medaillon.type = 'branches'`), avec son panneau ;
+on passe d'un type à l'autre sans perdre les réglages de l'autre.
+
+Trois ajouts au moteur, généraux : les **paramètres de règle** (une branche reçoit sa longueur, comme `shape f(x)` en CFDG 3),
+les **copies identiques** (`repete.memeGraine` : toutes les copies ont la même graine, donc les mêmes tirages : les six bras, et
+chaque paire de ramifications avec son miroir) et le produit `fois` dans les valeurs. Coût : 16 flocons à un niveau ≈ 50 000
+formes, 10 ms.
+
 ## 9. Conclusion
 
 **Faisable.** Les cinq œuvres utilisent un sous-ensemble réduit et homogène de CFDG (trois primitives, des tours en

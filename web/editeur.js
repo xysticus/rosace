@@ -3,7 +3,7 @@
 // reconstruit ses panneaux.
 
 import { lisValeur, ecrisValeur } from './valeurs.js';
-import { FORMES, NOMS_FORMES, placementsSommets, nouvelleTour, nouvelleSuite, couronne, utilisations } from './modele.js';
+import { FORMES, NOMS_FORMES, placementsSommets, nouvelleTour, nouvelleSuite, couronne, utilisations, changeType } from './modele.js';
 import { hsbVersRgb } from './rendu_gl.js';
 
 function h(tag, attrs = {}, ...enfants) {
@@ -25,24 +25,37 @@ export class Editeur {
   constructor(racine, change) {
     this.racine = racine;
     this.change = change;
-    this.ouverts = new Set(location.search.includes('tout') ? ['tableau', 'medaillon', 'versions', 'fixes', 'motifs', 'tours'] : ['tableau', 'medaillon', 'versions']);
+    this.ouverts = new Set(location.search.includes('tout') ? ['tableau', 'medaillon', 'versions', 'fixes', 'motifs', 'tours', 'branches']
+      : ['tableau', 'medaillon', 'versions', 'branches']);
   }
 
   affiche(modele) { this.m = modele; this.reconstruit(); }
 
   reconstruit() {
     const defilement = this.racine.scrollTop;
-    this.racine.replaceChildren(
+    const tours = this.panneau('tours', 'Tours', 'Une forme redessinée en se réduisant, chaque fois un peu plus haut, avec une couleur qui ' +
+      'dérive : c\'est ce qui fait les dégradés.', this.panneauTours());
+    const debut = [
       this.panneau('tableau', 'Tableau', 'La grille de médaillons et le fond.', this.panneauTableau()),
       this.panneau('medaillon', 'Médaillon : départ', 'Ce que reçoit chaque médaillon de la grille.', this.panneauDepart()),
+    ];
+    if (this.m.medaillon.type === 'branches') {
+      this.racine.replaceChildren(...debut,
+        this.panneau('branches', 'Flocon : branches',
+          'Des bras identiques autour d\'un cœur ; chaque bras porte des ramifications par paires symétriques, qui en portent ' +
+          'd\'autres, sur plusieurs niveaux. Chaque segment est dessiné par une tour (le trait).', this.panneauBranches()),
+        tours);
+      this.racine.scrollTop = defilement;
+      return;
+    }
+    this.racine.replaceChildren(...debut,
       this.panneau('versions', 'Médaillon : récursion',
         'À chaque étage, une version est tirée au sort selon son poids : elle dessine une ou des couronnes, puis relance le ' +
         'médaillon en plus petit (la suite), jusqu\'à ce qu\'il soit plus petit qu\'un pixel.', this.panneauVersions()),
       this.panneau('fixes', 'Couronnes fixes', 'Dessinées une fois, sous le médaillon, chacune avec sa couleur.', this.panneauFixes()),
       this.panneau('motifs', 'Motifs', 'Une couronne répète un motif ; un motif pose des tours. Plusieurs versions : tirées au sort.',
         this.panneauMotifs()),
-      this.panneau('tours', 'Tours', 'Une forme redessinée en se réduisant, chaque fois un peu plus haut, avec une couleur qui ' +
-        'dérive : c\'est ce qui fait les dégradés.', this.panneauTours()),
+      tours,
     );
     this.racine.scrollTop = defilement;
   }
@@ -129,9 +142,9 @@ export class Editeur {
   }
 
   // Dérive relative de la couleur, par étage.
-  derive(d) {
+  derive(d, titre = 'dérive de couleur à chaque étage') {
     return h('div', { class: 'groupe' },
-      h('div', { class: 'sous-titre' }, 'dérive de couleur à chaque étage'),
+      h('div', { class: 'sous-titre' }, titre),
       this.champ('teinte', d, 'h', { min: -360, max: 360, pas: 0.1 }),
       this.champ('saturation', d, 'sat', { min: -1, max: 1, borne: [-1, 1] }),
       this.champ('luminosité', d, 'b', { min: -1, max: 1, borne: [-1, 1] }),
@@ -190,7 +203,11 @@ export class Editeur {
 
   panneauDepart() {
     const M = this.m.medaillon;
+    const type = { type: M.type ?? 'couronnes' };
+    const choixType = this.choix('type', [['couronnes', 'couronnes et récursion (CFDG)'], ['branches', 'flocon à branches']], type, 'type');
+    choixType.querySelector('select').addEventListener('change', () => { changeType(this.m, type.type); this.structure(); });
     return h('div', {},
+      choixType,
       this.champ('rotation (°)', M, 'rotation', { min: 0, max: 360, pas: 0.5, aleatoire: true }),
       this.champ('échelle', M, 'echelle', { min: 0.1, max: 2, pas: 0.01, aleatoire: true }),
       h('div', { class: 'sous-titre' }, 'couleur de départ'),
@@ -228,6 +245,29 @@ export class Editeur {
         vs.push({ poids: 1, couronnes: [couronne(Object.keys(this.m.motifs)[0], 4)], suite: nouvelleSuite() });
         this.structure();
       }, { desactive: !Object.keys(this.m.motifs).length }));
+  }
+
+  panneauBranches() {
+    const B = this.m.medaillon.branches;
+    return h('div', {},
+      this.choix('trait', this.optionsTours(), B, 'trait', { structure: true }),
+      this.champ('bras', B, 'bras', { min: 2, max: 12, entier: true, borne: [1, 36] }),
+      this.champ('largeur des bras', B, 'largeur', { min: 0.005, max: 0.3, pas: 0.005, borne: [0.001, 2] }),
+      this.champ('cœur : longueur', B, 'coeur', { min: 0, max: 1, pas: 0.01, borne: [0, 4], titre: '0 : pas de cœur' }),
+      this.champ('cœur : largeur', B, 'coeurLargeur', { min: 0, max: 0.6, pas: 0.01, borne: [0, 4] }),
+      this.champ('niveaux', B, 'profondeur', { min: 0, max: 4, entier: true, borne: [0, 4],
+        titre: '0 : bras seuls ; 1 : bras et ramifications ; 2 : les ramifications en portent d\'autres…' }),
+      h('div', { class: 'sous-titre' }, 'ramifications (sur chaque branche)'),
+      this.champ('nombre', B, 'nombre', { min: 0, max: 8, entier: false, aleatoire: true, borne: [0, 12],
+        titre: 'un nombre, « 2 ; 3 ; 4 » ou « 2 à 4 »' }),
+      this.champ('position', B, 'position', { min: 0, max: 1, pas: 0.01, aleatoire: true,
+        titre: 'où elles partent : fraction de la longueur de la branche' }),
+      this.champ('longueur', B, 'longueur', { min: 0, max: 1.5, pas: 0.01, aleatoire: true,
+        titre: 'fraction de ce qui reste de la branche après leur départ' }),
+      this.champ('angle (°)', B, 'angle', { min: 0, max: 180, pas: 0.5, aleatoire: true }),
+      this.champ('finesse', B, 'finesse', { min: 0.2, max: 1.5, pas: 0.01, borne: [0.01, 4],
+        titre: 'largeur d\'un niveau par rapport au précédent' }),
+      this.derive(B.derive, 'dérive de couleur à chaque niveau de ramification'));
   }
 
   panneauFixes() {

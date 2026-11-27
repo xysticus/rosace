@@ -12,6 +12,11 @@
 //   tours     : une forme (triangle, disque, carré) redessinée en se réduisant (`raison`), un peu plus haut (z), avec une
 //               couleur qui dérive : c'est ce qui fait les dégradés.
 //
+// Un médaillon peut aussi être un flocon à branches (medaillon.type = 'branches', réglages dans medaillon.branches) : des bras
+// identiques autour d'un cœur, portant des ramifications en paires symétriques, sur `profondeur` niveaux ; chaque segment est
+// dessiné par une tour (le « trait »). Il garde le départ (rotation, échelle, couleur) ; récursion, couronnes et motifs ne
+// servent pas.
+//
 // Les valeurs marquées « valeur » acceptent un nombre, { choix: [...] } (un au hasard) ou { hasard: [min, max] }.
 // Les couleurs sont en TSL de CFDG (teinte 0-360, saturation, luminosité, opacité dans [0, 1]) ; les dérives sont relatives :
 // +0,1 rapproche de 1 de 10 % de la distance restante, -0,1 rapproche de 0.
@@ -29,6 +34,7 @@ const ajusteOpacite = a => (typeof a === 'number' ? a - 1 : { plus: [a, -1] });
 
 export function compile(m) {
   const T = m.tableau, M = m.medaillon;
+  if (M.type === 'branches') return compileBranches(m);
   const regles = {
     START: [{ appels: [{ regle: 'ligne', repete: { n: T.lignes, t: { y: T.pas } } }] }],
     ligne: [{ appels: [{ regle: 'medaillon', repete: { n: T.colonnes, t: { x: T.pas } } }] }],
@@ -71,12 +77,80 @@ export function compile(m) {
   return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles };
 }
 
+function grille(T) {
+  return {
+    START: [{ appels: [{ regle: 'ligne', repete: { n: T.lignes, t: { y: T.pas } } }] }],
+    ligne: [{ appels: [{ regle: 'medaillon', repete: { n: T.colonnes, t: { x: T.pas } } }] }],
+  };
+}
+function depart(M) {
+  return { regle: 'flocon', t: sansZeros({
+    s: M.echelle, r: { var: 'rotation' },
+    h: M.couleur.h, sat: M.couleur.sat, b: M.couleur.b, a: M.couleur.a === 1 ? 0 : ajusteOpacite(M.couleur.a),
+  }) };
+}
+function regleDesTours(m, regles) {
+  for (const [nom, t] of Object.entries(m.tours)) {
+    regles[regleTour(nom)] = [{ appels: [
+      { forme: t.forme, t: t.taille === 1 ? {} : { s: t.taille } },
+      { regle: regleTour(nom), t: sansZeros({ s: t.raison, z: t.z, h: t.h, sat: t.sat, b: t.b, a: t.a }) },
+    ] }];
+  }
+}
+
+// Les nombres de ramifications possibles : un nombre, une liste, ou les entiers d'un intervalle.
+function comptes(v) {
+  if (typeof v === 'number') return [Math.max(0, Math.round(v))];
+  if (v.choix) return v.choix.map(x => Math.max(0, Math.round(x)));
+  const [a, b] = v.hasard, r = [];
+  for (let k = Math.max(0, Math.ceil(Math.min(a, b))); k <= Math.floor(Math.max(a, b)); k++) r.push(k);
+  return r.length ? r : [Math.max(0, Math.round(a))];
+}
+
+// Flocon à branches. Une branche de niveau d est dessinée dans son repère : origine à sa base, axe x le long d'elle, à l'échelle
+// du flocon (rayon 1) ; elle reçoit sa longueur L en paramètre. Ses ramifications partent par paires symétriques (une copie et
+// son miroir, de même graine) à la fraction p de sa longueur, avec la longueur longueur × (1 - p) × L.
+function compileBranches(m) {
+  const T = m.tableau, M = m.medaillon, B = M.branches;
+  const trait = regleTour(B.trait);
+  const regles = {
+    ...grille(T),
+    medaillon: [{ vars: { rotation: M.rotation }, appels: [depart(M)] }],
+    flocon: [{ appels: [
+      ...(B.coeur > 0 ? [{ regle: trait, repete: { n: 3, t: { r: 60 } }, t: { r: 30, s: [B.coeur, B.coeurLargeur] } }] : []),
+      { regle: 'branche0', repete: { n: B.bras, t: { r: 360 / B.bras }, memeGraine: true }, params: { L: 1 } },
+    ] }],
+  };
+  const L = { var: 'L' };
+  for (let d = 0; d <= B.profondeur; d++) {
+    const segment = { regle: trait, t: { x: { fois: [L, 0.5] }, s: [L, B.largeur * B.finesse ** d] } };
+    if (d === B.profondeur) { regles[`branche${d}`] = [{ appels: [segment] }]; continue; }
+    regles[`branche${d}`] = comptes(B.nombre).map(n => {
+      const vars = {}, appels = [segment];
+      for (let j = 0; j < n; j++) {
+        vars[`p${j}`] = B.position;
+        vars[`l${j}`] = { fois: [B.longueur, { plus: [1, { fois: [-1, { var: `p${j}` }] }] }] };
+        vars[`a${j}`] = B.angle;
+        appels.push({
+          regle: `branche${d + 1}`, repete: { n: 2, t: { f: 0 }, memeGraine: true },
+          t: sansZeros({ x: { fois: [{ var: `p${j}` }, L] }, r: { var: `a${j}` }, h: B.derive.h, sat: B.derive.sat, b: B.derive.b, a: B.derive.a }),
+          params: { L: { fois: [{ var: `l${j}` }, L] } },
+        });
+      }
+      return { poids: 1, vars, appels };
+    });
+  }
+  regleDesTours(m, regles);
+  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles };
+}
+
 // fond absolu → ajustement depuis le blanc (fond par défaut de CFDG)
 function fondCFDG({ h, sat, b }) { return { h, sat, b: b - 1 }; }
 
 // Les motifs et tours utilisés (pour interdire la suppression d'un élément encore utilisé).
 export function utilisations(m) {
   const motifs = new Set(), tours = new Set();
+  if (m.medaillon.type === 'branches') tours.add(m.medaillon.branches.trait);
   for (const c of m.medaillon.couronnesFixes) motifs.add(c.motif);
   for (const v of m.medaillon.versions) for (const c of v.couronnes) motifs.add(c.motif);
   for (const versions of Object.values(m.motifs)) for (const v of versions) for (const p of v.placements) tours.add(p.tour);
@@ -112,6 +186,17 @@ const versionsAlignes = [
   version('sommets', 4, 0.9, 30, 50), version('sommets', 2, 0.92, 30, 50),
 ];
 const departFroid = { rotation: 15, echelle: 1, couleur: { h: 182.4, sat: 0.02, b: 0.1, a: 1 }, couronnesFixes: [] };
+
+const FLOCON = {
+  nom: 'Flocons à branches', exemple: true, graine: 'neige',
+  tableau: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.45, fond: { h: 222, sat: 0.6, b: 0.13 } },
+  medaillon: {
+    type: 'branches', rotation: { hasard: [0, 60] }, echelle: 0.5, couleur: { h: { hasard: [190, 215] }, sat: 0.35, b: 0.7, a: 1 },
+    couronnesFixes: [], versions: [], branches: null,
+  },
+  motifs: {},
+  tours: { trait: null },
+};
 
 export const OEUVRES = {
   1550: {
@@ -189,3 +274,38 @@ export const OEUVRES = {
 };
 
 export const copie = m => structuredClone(m);
+
+// Réglages par défaut du flocon à branches (d'après le flocon des vitres du tableau hiver de poly-ia-test).
+export const branchesParDefaut = trait => ({
+  bras: 6, largeur: 0.07, coeur: 0.32, coeurLargeur: 0.2, profondeur: 1,
+  nombre: { choix: [2, 3, 4] }, position: { hasard: [0.3, 0.85] }, longueur: { hasard: [0.35, 0.6] }, angle: 60, finesse: 0.8,
+  derive: { h: 0, sat: 0, b: 0, a: 0 }, trait,
+});
+export const tourTrait = () => ({ forme: 'SQUARE', taille: 1, raison: 0.95, z: 1, h: 0, sat: -0.03, b: 0.05, a: 0 });
+
+// Passer d'un type de médaillon à l'autre : complète ce qui manque, sans rien effacer (on peut revenir en arrière).
+export function changeType(m, type) {
+  const M = m.medaillon;
+  M.type = type;
+  if (type === 'branches' && !M.branches) {
+    let trait = Object.keys(m.tours).find(n => m.tours[n].forme === 'SQUARE');
+    if (!trait) { trait = 'trait' in m.tours ? 'trait2' : 'trait'; m.tours[trait] = tourTrait(); }
+    M.branches = branchesParDefaut(trait);
+  }
+  if (type === 'couronnes') {
+    if (!Object.keys(m.motifs).length) {
+      for (const [n, t] of [['grande', nouvelleTour('TRIANGLE', 0.99, 0.03)], ['petite', nouvelleTour('TRIANGLE', 0.98, 0.09)]]) {
+        if (!(n in m.tours)) m.tours[n] = t;
+      }
+      m.motifs.sommets = [{ poids: 1, placements: placementsSommets('grande', 'petite') }];
+    }
+    const motif = Object.keys(m.motifs)[0];
+    if (!M.versions?.length) M.versions = [version(motif, 4, 0.8, 15, 15), version(motif, 2, 0.83, 30, 15)];
+    M.couronnesFixes ??= [];
+  }
+}
+
+FLOCON.medaillon.branches = branchesParDefaut('trait');
+FLOCON.tours.trait = tourTrait();
+// Les exemples (pas des œuvres d'origine) : le flocon à branches.
+export const EXEMPLES = { flocon: FLOCON };

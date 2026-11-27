@@ -85,3 +85,31 @@ test('garde-fou : une récursion qui ne rétrécit pas s\'arrête', () => {
   const r = developpePourImage(compile(m), { graine: 1, largeur: 200, hauteur: 200 });
   assert.ok(r.coupe);
 });
+
+test('flocon à branches : six bras identiques (même graine), ramifications en miroir', async () => {
+  const { EXEMPLES } = await import('../web/modele.js');
+  const m = structuredClone(EXEMPLES.flocon);
+  m.tableau.lignes = m.tableau.colonnes = 1;
+  m.medaillon.branches.coeur = 0;
+  m.medaillon.branches.profondeur = 2;
+  for (const graine of [1, 2, 3]) {
+    const r = developpe(compile(m), { graine, seuil: 0.001 });
+    assert.equal(r.nTours % 6, 0);
+    const k = r.nTours / 6, cle = i => `${r.tours[i * 28 + 24]}/${r.tours[i * 28 + 26].toFixed(5)}`;
+    for (let bras = 1; bras < 6; bras++) for (let i = 0; i < k; i++) assert.equal(cle(bras * k + i), cle(i));
+  }
+});
+
+test('changer de type de médaillon, et revenir', async () => {
+  const { changeType } = await import('../web/modele.js');
+  const m = structuredClone(OEUVRES['3174']);
+  changeType(m, 'branches');
+  assert.ok(m.medaillon.branches && m.tours[m.medaillon.branches.trait].forme === 'SQUARE');
+  assert.ok(developpePourImage(compile(m), { graine: 1, largeur: 300, hauteur: 300 }).nTours > 0);
+  changeType(m, 'couronnes');
+  assert.equal(JSON.stringify(compile(m).regles.flocon), JSON.stringify(compile(OEUVRES['3174']).regles.flocon));
+  const { EXEMPLES } = await import('../web/modele.js');
+  const f = structuredClone(EXEMPLES.flocon);
+  changeType(f, 'couronnes');
+  assert.ok(developpePourImage(compile(f), { graine: 1, largeur: 300, hauteur: 300 }).nTours > 0);
+});

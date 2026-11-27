@@ -66,6 +66,24 @@ verifie('+ couronne fixe', m.medaillon.couronnesFixes.length === 1);
 bouton('+ version du motif')[0].click();
 verifie('+ version du motif', m.motifs.etoile.length === 2);
 
+// type de médaillon : flocon à branches, puis retour
+const choixType = champ('type').querySelector('select');
+choixType.value = 'branches'; choixType.dispatchEvent(new Event('change'));
+verifie('passer en flocon à branches', m.medaillon.type === 'branches' && champ('niveaux') && !champ('poids'));
+saisis(champ('niveaux'), '2');
+verifie('niveaux = 2', m.medaillon.branches.profondeur === 2);
+saisis(champ('nombre'), '2 à 4');
+verifie('nombre au hasard', JSON.stringify(m.medaillon.branches.nombre) === '{"hasard":[2,4]}');
+const trait = m.medaillon.branches.trait;
+const supprTrait = [...racine.querySelectorAll('.carte')].find(c => c.querySelector('input.nom')?.value === trait).querySelector('button');
+verifie('le trait ne peut pas être supprimé', supprTrait.disabled);
+let rb;
+try { rb = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }
+verifie('le flocon édité se développe', rb && rb.nTours > 0 && !rb.coupe);
+const choixType2 = champ('type').querySelector('select');
+choixType2.value = 'couronnes'; choixType2.dispatchEvent(new Event('change'));
+verifie('revenir aux couronnes (réglages gardés)', m.medaillon.type === 'couronnes' && m.medaillon.versions.length === 10 && champ('poids'));
+
 let r;
 try { r = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }
 verifie('le modèle édité se développe', r && r.nTours > 0 && !r.coupe);

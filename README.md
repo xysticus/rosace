@@ -19,6 +19,11 @@ Choisir un tableau (une des cinq œuvres d'origine, ou un des siens), puis tout 
 - **Motifs** : ce que répète une couronne : des tours posées (position, rotation, échelle), avec des versions au hasard ;
 - **Tours** : une forme (triangle, disque, carré) redessinée en se réduisant, en dégradé.
 
+Un médaillon peut aussi être un **flocon à branches** (exemple « Flocons à branches ») : des bras identiques autour d'un cœur,
+des ramifications par paires symétriques, sur un ou plusieurs niveaux ; nombre, position, longueur et angle des ramifications
+peuvent être tirés au sort, et chaque segment est dessiné par une tour. Il reprend le flocon des vitres du tableau « hiver »
+d'un autre projet (polyèdres).
+
 Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
 dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;
 **Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **Plus** exporte une image PNG (2000 ou 4000 px) ou le
@@ -45,7 +50,7 @@ tableau en JSON, et importe un JSON.
 
 Le principe des tours vient de *Voronoi*, par AK (galerie Context Free n° 1288).
 
-L'étude de faisabilité et la suite prévue (flocon à branches) : [etude_faisabilite.md](etude_faisabilite.md).
+L'étude de faisabilité : [etude_faisabilite.md](etude_faisabilite.md).
 
 ## Lancer en local
 
