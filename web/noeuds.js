@@ -4,9 +4,10 @@
 //
 // Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
 
-import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite, parametresDuGroupe, nouvelId } from './graphe.js';
+import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite, parametresDuGroupe, nouvelId, SORTIES } from './graphe.js';
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
+import { PAPIERS_PEINTS, FRISES } from './symetries.js';
 import { Editeur } from './editeur.js';
 import { lisValeur } from './valeurs.js';
 import { NOMS_FORMES } from './modele.js';
@@ -29,10 +30,12 @@ const REGLAGES = {
   ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
   dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3], epaisseur: ['épaisseur', 0.002, 0.3],
   ordre: ['ordre', 1, 24], axe: ['axe du miroir (°)', 0, 180],
+  a: ['maille : a', 0.2, 3], b: ['maille : b', 0.2, 3], angle: ['angle (°)', 30, 150], recadrer: ['recadrer (largeur ; 0 : auto)', 0, 20],
 };
 const ENTIERS = new Set(['nombre', 'lignes', 'colonnes', 'ordre']);
 // le pas de Grille s'appelle aussi « pas »
 const libelle = (type, cle) => (type === 'grille' && cle === 'pas' ? 'pas de la grille' : type === 'sommets' && cle === 'rayon' ? 'rayon'
+  : type === 'frise' && cle === 'pas' ? 'pas' : type === 'frise' && cle === 'largeur' ? 'largeur du cadre' : type === 'frise' && cle === 'hauteur' ? 'hauteur du cadre'
   : type === 'calcul' ? cle : REGLAGES[cle]?.[0] ?? cle);
 const estValeur = v => v === null || typeof v === 'number' || (v && typeof v === 'object' && (v.choix || v.hasard));
 
@@ -53,7 +56,8 @@ function sousTitreDe(n) {
   return {
     tour: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(), forme: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(),
     calcul: `${R.op}${R.fige ? ', figée' : ''}`, chemin: R.mode === 'tracer' ? 'tracé' : 'rempli',
-    symetrie: `${R.groupe === 'diedral' ? 'D' : 'C'}${typeof R.ordre === 'number' ? R.ordre : 'n'}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
+    symetrie: `${R.groupe === 'diedral' ? 'D' : 'C'}${typeof R.ordre === 'number' ? R.ordre : 'n'}`,
+    pavage: R.groupe, pavageTableau: R.groupe, frise: `${R.groupe}${R.trace === 'cadre' ? ', en cadre' : ''}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
     groupe: `${R.nom} (${Object.keys(R.graphe?.noeuds ?? {}).length} boîtes)`,
     rosace: R.rosace ?? '', flocon: R.branches ? `${R.branches.bras} bras` : '', entreeGroupe: R.nom ?? '',
   }[n.type] ?? '';
@@ -241,8 +245,8 @@ export class EditeurNoeuds {
     for (const [e, type] of Object.entries(B.entrees)) {
       const n2 = G.liens.filter(l => l.vers === id && l.entree === e).length;
       lignes.push(el('div', { class: 'ligne-noeud' },
-        el('span', { class: `prise entree type-${type.replace('*', '')}${type.endsWith('*') ? ' multiple' : ''}`, 'data-prise': e, 'data-noeud': id }),
-        el('span', {}, e + (type.endsWith('*') ? ` (${n2})` : ''))));
+        el('span', { class: `prise entree type-${type.replace(/[*?]/, '')}${type.endsWith('*') ? ' multiple' : ''}`, 'data-prise': e, 'data-noeud': id }),
+        el('span', {}, e + (type.endsWith('*') ? ` (${n2})` : type.endsWith('?') ? ' (facultatif)' : ''))));
     }
     // les entrées d'un groupe : une prise et une valeur chacune (la valeur réglée ici, ou sa valeur par défaut)
     if (n.type === 'groupe') {
@@ -412,7 +416,7 @@ export class EditeurNoeuds {
     const G = this.G;
     const typeSource = BOITES[G.noeuds[de].type].sortie;
     const attendu = entree.startsWith('reglage:') || entree.startsWith('param:') ? 'nombre' : BOITES[G.noeuds[vers].type].entrees[entree];
-    if (de === vers || !attendu || typeSource !== attendu.replace('*', '')) {
+    if (de === vers || !attendu || typeSource !== attendu.replace(/[*?]/, '')) {
       this.signale(vers, `on ne relie pas ${BOITES[G.noeuds[de].type].titre} (${typeSource}) à « ${entree} »`);
       this.dessine();
       return;
@@ -580,7 +584,7 @@ export class EditeurNoeuds {
     this.zone.querySelector('.menu-ajout')?.remove();
     const menu = el('div', { class: 'menu-ajout' });
     for (const [f, titre] of Object.entries(FAMILLES)) {
-      const types = Object.entries(BOITES).filter(([t, b]) => b.famille === f && t !== 'grille' && t !== 'libre');
+      const types = Object.entries(BOITES).filter(([t, b]) => b.famille === f && !SORTIES.includes(t));
       if (!types.length) continue;
       menu.append(el('div', { class: 'famille' }, titre),
         ...types.map(([t, b]) => el('button', { type: 'button', onclick: () => { menu.remove(); this.ajoute(t); } }, b.titre)));
@@ -702,6 +706,21 @@ export class EditeurNoeuds {
   // Les réglages d'une boîte, avec les champs des panneaux (curseur et valeur).
   champsBoite(id, n, G = this.G) { // G : le graphe qui contient la boîte (ses liens disent quels réglages sont reliés)
     const R = n.reglages, o = this.outils;
+    const avant = [];
+    if (SORTIES.includes(n.type)) { // la sortie : grille, composition libre ou pavage ; on change de disposition en gardant les liens
+      const d = { t: n.type };
+      const choix = o.choix('disposition', [['grille', 'grille'], ['libre', 'composition libre'], ['pavageTableau', 'pavage (papier peint)']], d, 't');
+      choix.querySelector('select').addEventListener('change', () => {
+        const commun = Object.fromEntries(['marge', 'format', 'recadrer', 'fond'].filter(k => k in R).map(k => [k, R[k]]));
+        n.type = d.t;
+        n.reglages = { ...structuredClone(BOITES[d.t].reglages), ...commun };
+        this.modifie();
+      });
+      avant.push(choix);
+      if (n.type === 'pavageTableau') {
+        avant.push(o.choix('groupe', Object.entries(PAPIERS_PEINTS).map(([k, g]) => [k, g.nom]), R, 'groupe', { structure: true }));
+      }
+    }
     const lies = new Set(G.liens.filter(l => l.vers === id && l.entree.startsWith('reglage:')).map(l => l.entree.slice(8)));
     const champs = [];
     for (const [cle, v] of Object.entries(R)) {
@@ -720,6 +739,14 @@ export class EditeurNoeuds {
         champs.push(el('div', { class: 'sous-titre' }, 'chemin SVG (attribut d)'), zone,
           el('p', { class: 'aide' }, 'Dans Inkscape : Édition › Éditeur XML, choisir le chemin, copier la valeur de « d ». Le chemin est recadré ' +
             'dans le carré unité.'));
+      } else if (cle === 'groupe' && n.type === 'pavageTableau') {
+        // déjà en tête du panneau
+      } else if (cle === 'groupe' && n.type === 'pavage') {
+        champs.push(o.choix('groupe', Object.entries(PAPIERS_PEINTS).map(([k, g]) => [k, g.nom]), R, 'groupe', { structure: true }));
+      } else if (cle === 'groupe' && n.type === 'frise') {
+        champs.push(o.choix('groupe', Object.entries(FRISES).map(([k, g]) => [k, `${k} (${g.nom})`]), R, 'groupe', { structure: true }));
+      } else if (cle === 'trace') {
+        champs.push(o.choix('tracé', [['ligne', 'en ligne'], ['cadre', 'en cadre (autour d\'un rectangle)']], R, 'trace', { structure: true }));
       } else if (cle === 'groupe' && n.type === 'symetrie') {
         champs.push(o.choix('groupe', [['cyclique', 'cyclique Cn (rotations)'], ['diedral', 'diédral Dn (rotations et miroirs)']], R, 'groupe', { structure: true }));
       } else if (cle === 'mode') {
@@ -732,7 +759,8 @@ export class EditeurNoeuds {
         champs.push(o.choix('opération', OPERATIONS.map(x => [x, x]), R, 'op', { structure: true }));
       } else if (typeof v === 'boolean') {
         champs.push(o.caseACocher({ identiques: 'copies identiques', fige: 'figée (tirée une fois)',
-          absolu: 'couleur absolue (remplace celle reçue)', centrer: 'centrer la grille', orienter: 'tourner chaque copie vers l\'extérieur' }[cle] ?? cle, R, cle));
+          absolu: 'couleur absolue (remplace celle reçue)', centrer: 'centrer la grille', orienter: 'tourner chaque copie vers l\'extérieur',
+          coins: 'un motif à chaque coin' }[cle] ?? cle, R, cle));
       } else if (cle === 'couleur' || cle === 'fond') {
         champs.push(el('div', { class: 'sous-titre' }, cle === 'fond' ? 'fond' : 'couleur'), o.couleur(v, { opacite: cle === 'couleur', teinteAleatoire: true }));
       } else if (cle === 'recursion') {
@@ -792,7 +820,7 @@ export class EditeurNoeuds {
           o.derive(t));
       }
     }
-    return champs;
+    return [...avant, ...champs];
   }
 
   // Renommer un groupe, ou une entrée de groupe : dans ce cas, la valeur réglée sur le groupe et le lien vers cette entrée suivent.

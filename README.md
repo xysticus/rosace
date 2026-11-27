@@ -34,6 +34,11 @@ exemple), rempli ou tracé (épaisseur, jointures, extrémités), avec son relie
 rosaces (couche « chemin SVG » pour les filets et motifs libres, pétales libres). Exemples « Chemins (nœuds) » et « Rosaces
 libres (chemins) ».
 
+**Symétries** : boîte Symétrie (Cn, Dn) ; les 17 groupes de papier peint et les 7 frises, en fond (Pavage), en cadre (Frise)
+ou pour tout le tableau (disposition « pavage », aussi dans les panneaux). Les copies identiques sont dessinées par le
+processeur graphique : un pavage de millions de formes reste instantané. Exemples « Papier peint (p6m) » et « Pavage et frise
+(nœuds) ».
+
 Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
 (disques, anneaux, pétales pleins ou évidés de cinq formes, perles, satellites qui sont eux-mêmes des rosaces, reliés par des
 rayons, rosace au centre, arcs traversants coupés au cerclage, anneaux de pétales tordus d'un anneau au suivant). Chaque couche

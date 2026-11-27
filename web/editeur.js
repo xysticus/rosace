@@ -6,6 +6,7 @@ import { lisValeur, ecrisValeur } from './valeurs.js';
 import { FORMES, NOMS_FORMES, placementsSommets, nouvelleTour, nouvelleSuite, couronne, utilisations, changeType,
   FORMES_PETALES, NOMS_COUCHES, nouvelleCouche, PETALE_SVG } from './modele.js';
 import { hsbVersRgb } from './rendu_gl.js';
+import { PAPIERS_PEINTS } from './symetries.js';
 
 function h(tag, attrs = {}, ...enfants) {
   const e = document.createElement(tag);
@@ -217,14 +218,24 @@ export class Editeur {
   panneauTableau() {
     const T = this.m.tableau;
     const disp = { d: T.disposition ?? 'grille' };
-    const choixDisp = this.choix('disposition', [['grille', 'grille'], ['libre', 'composition libre (tailles diverses)']], disp, 'd');
+    const choixDisp = this.choix('disposition', [['grille', 'grille'], ['libre', 'composition libre (tailles diverses)'],
+      ['pavage', 'pavage (papier peint)']], disp, 'd');
     choixDisp.querySelector('select').addEventListener('change', () => {
       T.disposition = disp.d;
       T.libre ??= { nombre: 16, tailleMin: 0.5, tailleMax: 1.5, largeur: 12, hauteur: 12, ecart: 1.06, rayon: 1 };
+      T.pavage ??= { groupe: 'p4m', a: 1.2, b: 1.2, angle: 70, colonnes: 5, lignes: 5, identiques: true };
       this.structure();
     });
-    const L = T.libre;
-    const reglages = T.disposition === 'libre' ? [
+    const L = T.libre, P = T.pavage;
+    const reglages = T.disposition === 'pavage' ? [
+      this.choix('groupe', Object.entries(PAPIERS_PEINTS).map(([k, g]) => [k, g.nom]), P, 'groupe', { structure: true }),
+      this.champ('maille : a', P, 'a', { min: 0.3, max: 3, pas: 0.01, borne: [0.01, 100] }),
+      ...(['rectangle', 'oblique'].includes(PAPIERS_PEINTS[P.groupe]?.reseau) ? [this.champ('maille : b', P, 'b', { min: 0.3, max: 3, pas: 0.01, borne: [0.01, 100] })] : []),
+      ...(PAPIERS_PEINTS[P.groupe]?.reseau === 'oblique' ? [this.champ('angle (°)', P, 'angle', { min: 30, max: 150, pas: 0.5 })] : []),
+      this.champ('colonnes', P, 'colonnes', { min: 1, max: 16, entier: true, borne: [1, 60] }),
+      this.champ('lignes', P, 'lignes', { min: 1, max: 16, entier: true, borne: [1, 60] }),
+      this.caseACocher('médaillons identiques (vraie symétrie)', P, 'identiques'),
+    ] : T.disposition === 'libre' ? [
       this.champ('médaillons', L, 'nombre', { min: 1, max: 60, entier: true, borne: [0, 400] }),
       this.champ('taille mini', L, 'tailleMin', { min: 0.1, max: 3, pas: 0.01, borne: [0.01, 100] }),
       this.champ('taille maxi', L, 'tailleMax', { min: 0.1, max: 3, pas: 0.01, borne: [0.01, 100] }),
@@ -252,6 +263,8 @@ export class Editeur {
         apres: () => { suitFormat(); clearTimeout(this.attenteFormat); this.attenteFormat = setTimeout(() => this.structure(), 600); } }),
       choixDisp, ...reglages,
       this.champ('marge', T, 'marge', { min: 0, max: 3, pas: 0.01, borne: [0, 100] }),
+      this.champ('recadrer', T, 'recadrer', { min: 0, max: 20, pas: 0.05, borne: [0, 1000], vide: '0 : tout le dessin',
+        titre: 'largeur de la vue, centrée sur le dessin (la hauteur suit le format) ; 0 : tout le dessin, avec la marge' }),
       h('div', { class: 'sous-titre' }, 'fond'),
       this.couleur(T.fond));
   }

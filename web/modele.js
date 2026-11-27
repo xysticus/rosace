@@ -1,5 +1,6 @@
 import { graineDeTexte } from './moteur.js';
 import { cheminDepuisSVG, prepareChemin } from './chemins.js';
+import { reglesPavage } from './symetries.js';
 
 // Le modèle d'un tableau, tel que l'interface l'édite, et sa compilation en grammaire pour moteur.js.
 //
@@ -53,7 +54,9 @@ export function compile(m, graine = m.graine ?? '') {
   else if (M.type === 'rosace') compileRosaces(m, regles, chemins);
   else compileCouronnes(m, regles);
   for (const [nom, t] of Object.entries(m.tours)) regles[regleTour(nom)] = regleDeTour(t, regleTour(nom));
-  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles, ...(chemins.length ? { chemins } : {}) };
+  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles, ...(chemins.length ? { chemins } : {}),
+    ...(T.recadrer > 0 ? { recadre: T.recadrer, centre: T.disposition === 'libre' || T.disposition === 'pavage' ? [0, 0]
+      : [((T.colonnes - 1) * T.pas) / 2, ((T.lignes - 1) * T.pas) / 2] } : {}) };
 }
 
 // La règle d'une tour : sa forme, puis elle-même réduite (raison), un peu plus haut, la couleur dérivée.
@@ -68,6 +71,7 @@ export function regleDeTour(t, nom, forme = t.forme) {
 // grands d'abord ; les positions dépendent de la graine).
 function disposition(m, graine) {
   const T = m.tableau;
+  if (T.disposition === 'pavage') return reglesPavage(T.pavage, 'medaillon');
   if (T.disposition !== 'libre') {
     return {
       START: [{ appels: [{ regle: 'ligne', repete: { n: T.lignes, t: { y: T.pas } } }] }],
@@ -748,4 +752,13 @@ const LIBRES = {
   motifs: {}, tours: { relief: { ...tourRelief(), raison: 0.92, b: 0.04 } },
 };
 
-export const EXEMPLES = { flocon: FLOCON, pierre: PIERRE, petales: PETALES, glace: GLACE, libres: LIBRES };
+// Papier peint : des flocons à branches, identiques, pavés selon le groupe hexagonal p6m.
+const PAPIER = {
+  nom: 'Papier peint (p6m)', exemple: true, graine: 'papier',
+  tableau: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.2, fond: { h: 205, sat: 0.5, b: 0.18 }, disposition: 'pavage',
+    pavage: { groupe: 'p6m', a: 1.15, b: 1.15, angle: 70, colonnes: 9, lignes: 7, identiques: true }, recadrer: 5.6 },
+  medaillon: { ...FLOCON.medaillon, echelle: 0.5, rotation: 0, couleur: { h: 195, sat: 0.3, b: 0.85, a: 1 } },
+  motifs: {}, tours: { trait: tourTrait() },
+};
+
+export const EXEMPLES = { flocon: FLOCON, pierre: PIERRE, petales: PETALES, glace: GLACE, libres: LIBRES, papier: PAPIER };

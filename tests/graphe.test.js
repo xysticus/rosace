@@ -398,3 +398,37 @@ test('Symétrie : Cn donne n copies tournées, Dn 2n copies dont n en miroir', (
   assert.ok(C6.every(m => det(m) > 0));
   assert.equal(D6.filter(m => det(m) < 0).length, 6, 'six copies en miroir');
 });
+
+// --- Pavage, Frise, décor, recadrage --------------------------------------------------------------------------------------
+
+test('Pavage : mailles × opérations, copies identiques (une seule tour développée), centré', () => {
+  const g = graphe();
+  const motif = g.b('transformer', { x: 0.2, s: 0.1 }, { motif: g.b('tour', { forme: 'TRIANGLE', raison: 0.5 }) });
+  const pav = g.b('pavage', { groupe: 'p4m', a: 1, colonnes: 3, lignes: 3 }, { motif });
+  g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: g.b('medaillon', {}, { motif: pav }) });
+  const r = developpePourImage(compileGraphe(propre(g)), { graine: 1, largeur: 300, hauteur: 300 });
+  assert.equal(r.nTours, 1, 'une seule tour développée');
+  const toutes = deroule(r);
+  assert.equal(toutes.length, 9 * 8);
+  const cx = toutes.reduce((s, t) => s + t[4], 0) / toutes.length, cy = toutes.reduce((s, t) => s + t[5], 0) / toutes.length;
+  assert.ok(Math.abs(cx) < 1e-6 && Math.abs(cy) < 1e-6, 'centré sur l\'origine');
+});
+
+test('Frise : en ligne, et en cadre avec ses coins ; décor sous les médaillons ; recadrage', () => {
+  const avec = (reglages, sortie = {}) => {
+    const g = graphe();
+    const motif = g.b('transformer', { s: 0.1 }, { motif: g.b('tour', { forme: 'TRIANGLE', raison: 0.5 }) });
+    const fr = g.b('frise', reglages, { motif });
+    const med = g.b('medaillon', {}, { motif: g.b('tour', { forme: 'CIRCLE', raison: 0.5 }) });
+    g.sortie = g.b('grille', { lignes: 1, colonnes: 1, ...sortie }, { medaillon: med, decor: fr });
+    return compileGraphe(propre(g));
+  };
+  const ligne = developpePourImage(avec({ groupe: 'pm11', nombre: 5, pas: 0.3 }), { graine: 1, largeur: 300, hauteur: 300 });
+  assert.equal(deroule(ligne).length, 5 * 2 + 1, 'cinq cellules de deux, et le médaillon');
+  const cadre = developpePourImage(avec({ groupe: 'p111', trace: 'cadre', pas: 0.5, largeur: 4, hauteur: 2, coins: true }), { graine: 1, largeur: 300, hauteur: 300 });
+  assert.equal(deroule(cadre).length, 8 + 4 + 8 + 4 + 4 + 1, 'côtés 8, 4, 8, 4, quatre coins, le médaillon');
+  const gram = avec({ groupe: 'p111', nombre: 3 }, { recadrer: 2 });
+  assert.equal(gram.recadre, 2);
+  const r = developpePourImage(gram, { graine: 1, largeur: 400, hauteur: 200 });
+  assert.ok(Math.abs(r.vue.ppu - 200) < 1e-9, 'largeur 2 sur 400 px');
+});

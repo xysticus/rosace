@@ -103,7 +103,29 @@ function chemins() {
   return c.graphe;
 }
 
+// --- pavage et frise : un fond pavé (p4g) de pétales en SVG, une frise en cadre, des fleurs par-dessus ----------------------
+
+function pavageEtFrise() {
+  const c = constructeur();
+  const petale = c.b('chemin', { svg: 'M 0 0 C 30 -10 60 -40 100 0 C 60 40 30 10 0 0 Z', raison: 0.9, b: 0.05 }, {}, [40, 40]);
+  const pFond = c.b('transformer', { x: 0.18, r: 30, s: 0.3, absolu: true, h: 200, sat: 0.35, b: 0.32 }, { motif: petale }, [280, 40]);
+  const fond = c.b('pavage', { groupe: 'p4g', a: 0.8, colonnes: 9, lignes: 9 }, { motif: pFond }, [520, 40]);
+  const pCadre = c.b('transformer', { s: 0.22, absolu: true, h: 40, sat: 0.6, b: 0.85 }, { motif: petale }, [280, 300]);
+  const cadre = c.b('frise', { groupe: 'pma2', trace: 'cadre', pas: 0.3, largeur: 6.6, hauteur: 6.6, coins: true }, { motif: pCadre }, [520, 300]);
+  const decor = c.b('empiler', {}, { motifs: [fond, cadre] }, [760, 160]);
+  // les fleurs : une couronne de pétales autour d'un cœur
+  const pFleur = c.b('transformer', { x: 0.35, s: 0.6 }, { motif: petale }, [280, 560]);
+  const couronne = c.b('symetrie', { groupe: 'diedral', ordre: 6, axe: 0 }, { motif: pFleur }, [520, 560]);
+  const coeur = c.b('transformer', { s: 0.25, h: -40, b: 0.25 }, { motif: c.b('tour', { forme: 'CIRCLE', raison: 0.95, b: 0.04 }, {}, [40, 760]) }, [280, 760]);
+  const fleur = c.b('empiler', {}, { motifs: [couronne, coeur] }, [760, 600]);
+  const med = c.b('medaillon', { rotation: { hasard: [0, 60] }, couleur: { h: { hasard: [320, 360] }, sat: 0.6, b: 0.9, a: 1 } }, { motif: fleur }, [960, 600]);
+  c.sortie(c.b('grille', { lignes: 3, colonnes: 3, pas: 2, marge: 0, recadrer: 7, fond: { h: 215, sat: 0.4, b: 0.12 } },
+    { medaillon: med, decor }, [1180, 400]));
+  return c.graphe;
+}
+
 export const EXEMPLES_NOEUDS = {
+  pavageNoeuds: { nom: 'Pavage et frise (nœuds)', exemple: true, graine: 'pavage', graphe: pavageEtFrise() },
   cheminsNoeuds: { nom: 'Chemins (nœuds)', exemple: true, graine: 'chemins', graphe: chemins() },
   fleurNoeuds: { nom: 'Fleur (nœuds)', exemple: true, graine: 'fleur', graphe: fleur() },
   floconsNoeuds: { nom: 'Flocons alignés (nœuds)', exemple: true, graine: '3174', graphe: floconsAlignes() },

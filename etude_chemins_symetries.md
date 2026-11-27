@@ -153,7 +153,26 @@ Les deux chantiers sont indépendants ; l'optimisation de l'étape 6 profite aux
 - Rosaces : couche **chemin SVG** (filet, motif libre, répété autour du centre) et **pétales libres** (forme « chemin SVG »,
   évidés possibles) ; exemple « Rosaces libres (chemins) ».
 
-Reste : l'édition des points à la souris (étape 4, plus tard), puis les symétries (étapes 5 à 8).
+Reste : l'édition des points à la souris (étape 4, plus tard).
+
+### 3 ter. Symétries : étapes 5 à 7 faites (2026-11-28)
+
+- **Boîte Symétrie** : Cn, Dn (axe du miroir réglable), copies identiques ou variées.
+- **Copies identiques dessinées par le processeur graphique** : le moteur ne développe qu'une copie d'une répétition à
+  même graine qui ne fait que déplacer, tourner ou refléter ; les autres sont des matrices appliquées à sa descendance
+  (groupes emboîtables), et le rendu dessine chaque plage une fois par copie. Flocons 708 → 111 tours, rosaces de pierre
+  6 548 → 2 302, papier peint p6m : 2,8 millions de formes pour 8 tours. Testé : mêmes formes qu'en déroulant tout.
+  Transparences : tout est déroulé (tri par profondeur).
+- **Les 17 papiers peints et les 7 frises** (`web/symetries.js`) : tables vérifiées par des tests (fermeture à une
+  translation du réseau près, nombres d'opérations, p3m1 et p31m distingués). Dans une maille, une seule répétition dont
+  chaque copie choisit son opération par son rang (valeur `{ indice }` du moteur) : les copies restent identiques.
+- **Graphe** : boîtes Pavage (motif pavé, pour un fond) et Frise (en ligne, ou en cadre avec ses coins) ; sortie
+  « Pavage (tableau) » ; les sorties ont une entrée facultative « décor » (fond, cadre), centrée sur le tableau, et un
+  réglage « recadrer » (largeur de la vue) ; le panneau d'une sortie change de disposition en gardant ses liens.
+- **Panneaux** : disposition « pavage (papier peint) » et réglage « recadrer ». Exemples « Papier peint (p6m) » et
+  « Pavage et frise (nœuds) ».
+
+Reste : la tuile périodique et son export (étape 8).
 
 ## 4. Risques
 

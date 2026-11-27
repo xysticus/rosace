@@ -14,6 +14,7 @@
 
 import { placementsLibres, reglesRosaces, reglesFlocon, regleDeTour } from './modele.js';
 import { cheminDepuisSVG, prepareChemin } from './chemins.js';
+import { PAPIERS_PEINTS, FRISES, reseau as reseauDe, operationsParIndice, reglesPavage } from './symetries.js';
 
 // --- le catalogue ----------------------------------------------------------------------------------------------------------
 // entrees : { nom: type } ; type 'motif', 'motif*' (plusieurs liens), 'medaillon' ; sortie : type de la sortie (ou null).
@@ -36,6 +37,10 @@ export const BOITES = {
     reglages: { nombre: 3, rayon: 0.5, decalage: 0, orienter: true } },
   symetrie: { titre: 'Symétrie', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { groupe: 'diedral', ordre: 6, axe: 0, identiques: true } },
+  pavage: { titre: 'Pavage', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
+    reglages: { groupe: 'p4m', a: 1, b: 1, angle: 70, colonnes: 5, lignes: 5, identiques: true } },
+  frise: { titre: 'Frise', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
+    reglages: { groupe: 'pm11', trace: 'ligne', nombre: 8, pas: 1, largeur: 6, hauteur: 6, coins: true, identiques: true } },
   miroir: { titre: 'Miroir', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif', reglages: { angle: 0 } },
   empiler: { titre: 'Empiler', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: {} },
   hasard: { titre: 'Au hasard', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: { poids: [] } },
@@ -52,12 +57,16 @@ export const BOITES = {
   index: { titre: 'Index de copie', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: {} },
   medaillon: { titre: 'Médaillon', famille: 'sorties', entrees: { motif: 'motif' }, sortie: 'medaillon',
     reglages: { rotation: 0, echelle: 1, couleur: { h: 0, sat: 0, b: 0, a: 1 }, palette: [] } },
-  grille: { titre: 'Grille', famille: 'sorties', entrees: { medaillon: 'medaillon' }, sortie: null,
-    reglages: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.5, format: 1, fond: { h: 0, sat: 0, b: 0 } } },
-  libre: { titre: 'Composition libre', famille: 'sorties', entrees: { medaillon: 'medaillon' }, sortie: null,
+  grille: { titre: 'Grille', famille: 'sorties', entrees: { medaillon: 'medaillon', decor: 'motif?' }, sortie: null,
+    reglages: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.5, format: 1, recadrer: 0, fond: { h: 0, sat: 0, b: 0 } } },
+  libre: { titre: 'Composition libre', famille: 'sorties', entrees: { medaillon: 'medaillon', decor: 'motif?' }, sortie: null,
     reglages: { nombre: 16, tailleMin: 0.5, tailleMax: 1.5, largeur: 12, hauteur: 12, ecart: 1.06, rayon: 1, marge: 0.3, format: 1,
+      recadrer: 0, fond: { h: 0, sat: 0, b: 0 } } },
+  pavageTableau: { titre: 'Pavage (tableau)', famille: 'sorties', entrees: { medaillon: 'medaillon', decor: 'motif?' }, sortie: null,
+    reglages: { groupe: 'p4m', a: 1.2, b: 1.2, angle: 70, colonnes: 5, lignes: 5, identiques: true, marge: 0.2, format: 1, recadrer: 0,
       fond: { h: 0, sat: 0, b: 0 } } },
 };
+export const SORTIES = ['grille', 'libre', 'pavageTableau'];
 export const OPERATIONS = ['plus', 'moins', 'fois', 'div', 'min', 'max', 'mod', 'arrondi', 'sin', 'cos'];
 
 export class ErreurGraphe extends Error {
@@ -95,7 +104,7 @@ export function valide(G, chemin = '') {
       }
       attendu = 'nombre';
     } else {
-      attendu = BOITES[vers.type].entrees[l.entree]?.replace('*', '');
+      attendu = BOITES[vers.type].entrees[l.entree]?.replace(/[*?]/, '');
       if (!attendu) throw new ErreurGraphe(chemin + l.vers, `entrée inconnue : ${l.entree}`);
     }
     if (sortie !== attendu) {
@@ -106,7 +115,7 @@ export function valide(G, chemin = '') {
     const arr = arrivees(G, id);
     for (const [e, type] of Object.entries(BOITES[n.type].entrees)) {
       if (!type.endsWith('*') && (arr[e]?.length ?? 0) > 1) throw new ErreurGraphe(chemin + id, `plusieurs liens sur « ${e} »`);
-      if (!type.endsWith('*') && !arr[e]) throw new ErreurGraphe(chemin + id, `${BOITES[n.type].titre} : l'entrée « ${e} » n'est pas reliée`);
+      if (!type.endsWith('*') && !type.endsWith('?') && !arr[e]) throw new ErreurGraphe(chemin + id, `${BOITES[n.type].titre} : l'entrée « ${e} » n'est pas reliée`);
       if (type.endsWith('*') && !arr[e]) throw new ErreurGraphe(chemin + id, `${BOITES[n.type].titre} : aucune entrée reliée`);
     }
     if (n.type === 'groupe') {
@@ -148,11 +157,13 @@ const fondCFDG = ({ h, sat, b }) => ({ h, sat, b: b - 1 });
 export function compileGraphe(G, graine = '') {
   valide(G);
   const sortie = G.noeuds[G.sortie];
-  if (sortie.type !== 'grille' && sortie.type !== 'libre') throw new ErreurGraphe(G.sortie, 'la sortie doit être une Grille ou une Composition libre');
+  if (!SORTIES.includes(sortie.type)) throw new ErreurGraphe(G.sortie, 'la sortie doit être une Grille, une Composition libre ou un Pavage (tableau)');
   const T = sortie.reglages;
   const ctx = { regles: {}, fond: T.fond, faites: new Map(), compteur: 0, chemins: [] };
   const regles = ctx.regles;
-  if (sortie.type === 'grille') {
+  if (sortie.type === 'pavageTableau') {
+    Object.assign(regles, reglesPavage(T, 'medaillon'));
+  } else if (sortie.type === 'grille') {
     regles.START = [{ appels: [{ regle: 'ligne', repete: { n: T.lignes, t: { y: T.pas } } }] }];
     regles.ligne = [{ appels: [{ regle: 'medaillon', repete: { n: T.colonnes, t: { x: T.pas } } }] }];
   } else {
@@ -160,8 +171,22 @@ export function compileGraphe(G, graine = '') {
   }
   const idMed = arrivees(G, G.sortie).medaillon[0].de;
   regles.medaillon = versionsMedaillon(G, idMed, ctx);
-  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, format: T.format ?? 1, regles, chemins: ctx.chemins };
+  // un décor (fond, cadre) : un motif dessiné sous les médaillons, dans les coordonnées du tableau
+  const decor = arrivees(G, G.sortie).decor?.[0]?.de;
+  if (decor) {
+    const version = {};
+    // centré sur le tableau : une grille va de 0 à (colonnes - 1) × pas ; composition libre et pavage sont centrés sur l'origine
+    const [cx, cy] = centreTableau(sortie.type, T), centre = cx || cy ? { x: cx, y: cy } : {};
+    version.appels = appelsDe(G, decor, ctx, version).map(ap => enveloppe(ap, { ...centre, z: -100000 }));
+    regles.START[0].appels.unshift({ regle: 'decor' });
+    regles.decor = [version];
+  }
+  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, format: T.format ?? 1, regles, chemins: ctx.chemins,
+    ...(T.recadrer > 0 ? { recadre: T.recadrer, centre: centreTableau(sortie.type, T) } : {}) };
 }
+
+// Le centre du tableau : celui d'une grille (de 0 à (colonnes - 1) × pas), l'origine pour une composition libre ou un pavage.
+export const centreTableau = (type, T) => (type === 'grille' ? [((T.colonnes - 1) * T.pas) / 2, ((T.lignes - 1) * T.pas) / 2] : [0, 0]);
 
 // Le médaillon : une version par couleur de la palette (ou la couleur), qui applique rotation, échelle et couleur à son motif.
 function versionsMedaillon(G, id, ctx) {
@@ -256,6 +281,44 @@ function appelsDe(G, id, ctx, version) {
       let aps = entree();
       if (R.groupe === 'diedral') aps = repeteAppels(aps, ctx, version, { n: 2, t: { f: v('axe') }, ...meme }, null);
       return repeteAppels(aps, ctx, version, { n, t: { r: pasS }, ...meme }, null);
+    }
+    case 'pavage': { // un groupe de papier peint : colonnes × lignes mailles, et dans chaque maille ses opérations
+      const g = PAPIERS_PEINTS[R.groupe];
+      if (!g) throw new ErreurGraphe(id, `groupe de pavage inconnu : ${R.groupe}`);
+      const { a, b } = reseauDe(g.reseau, v('a'), v('b'), v('angle'));
+      const meme = R.identiques ? { memeGraine: true } : {};
+      const maille = repeteAppels(entree(), ctx, version, { n: g.ops.length, t: {}, ...meme }, null);
+      maille[0] = { ...maille[0], t: [operationsParIndice(g.ops, { a, b }), ...[].concat(maille[0].t ?? []).filter(t => Object.keys(t).length)] };
+      const [nc, nl] = [v('colonnes'), v('lignes')];
+      const rangee = repeteAppels(maille, ctx, version, { n: nl, t: { x: b[0], y: b[1] }, ...meme }, null);
+      // centré : décalé de la moitié de l'étendue du réseau, -((nc - 1)·a + (nl - 1)·b) / 2
+      const demiA = { fois: [-0.5, { plus: [nc, -1] }] }, demiB = { fois: [-0.5, { plus: [nl, -1] }] };
+      const centre = { x: { plus: [{ fois: [demiA, a[0]] }, { fois: [demiB, b[0]] }] }, y: { plus: [{ fois: [demiA, a[1]] }, { fois: [demiB, b[1]] }] } };
+      return repeteAppels(rangee, ctx, version, { n: nc, t: { x: a[0], y: a[1] }, ...meme }, centre);
+    }
+    case 'frise': { // un groupe de frise le long d'une ligne, ou autour d'un rectangle (cadre)
+      const g = FRISES[R.groupe];
+      if (!g) throw new ErreurGraphe(id, `groupe de frise inconnu : ${R.groupe}`);
+      const pas = v('pas'), meme = R.identiques ? { memeGraine: true } : {};
+      const cellule = repeteAppels(entree(), ctx, version, { n: g.ops.length, t: {}, ...meme }, null);
+      cellule[0] = { ...cellule[0], t: [operationsParIndice(g.ops, { a: [pas, 0], b: [0, 1] }), ...[].concat(cellule[0].t ?? []).filter(t => Object.keys(t).length)] };
+      const ligne = n => repeteAppels(cellule, ctx, version, { n, t: { x: pas }, ...meme }, null);
+      if (R.trace !== 'cadre') {
+        const nb = v('nombre');
+        return ligne(nb).map(ap => ({ ...ap, avant: [{ x: { fois: [-0.5, { plus: [nb, -1] }, pas] } }, ...[].concat(ap.avant ?? [])] }));
+      }
+      // cadre : les quatre côtés (le motif tourné vers l'intérieur), et les coins
+      const W = v('largeur'), H = v('hauteur');
+      const cote = (longueur, rot, dx, dy) => {
+        const n = { max: [1, { arrondi: { div: [longueur, pas] } }] };
+        return ligne(n).map(ap => ({ ...ap, avant: [{ x: dx, y: dy, r: rot }, { x: { fois: [-0.5, { plus: [n, -1] }, pas] } }, ...[].concat(ap.avant ?? [])] }));
+      };
+      const demi = x => ({ fois: [0.5, x] }), moinsDemi = x => ({ fois: [-0.5, x] });
+      const cotes = [cote(W, 0, 0, moinsDemi(H)), cote(H, 90, demi(W), 0), cote(W, 180, 0, demi(H)), cote(H, 270, moinsDemi(W), 0)].flat();
+      if (!R.coins) return cotes;
+      const coins = entree().map(ap => enveloppe(ap, {}));
+      const coin = (x, y, r) => coins.map(ap => ({ ...enveloppe(ap, { x, y, r }) }));
+      return [...cotes, ...coin(moinsDemi(W), moinsDemi(H), 0), ...coin(demi(W), moinsDemi(H), 90), ...coin(demi(W), demi(H), 180), ...coin(moinsDemi(W), demi(H), 270)];
     }
     case 'miroir': // le motif, puis son reflet par rapport à la droite d'angle `angle`
       return repete(G, id, ctx, version, { n: 2, t: { f: v('angle') }, memeGraine: true }, null);

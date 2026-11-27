@@ -17,10 +17,10 @@ export function enNoeuds(m) {
     motif = couronnes(c, m);
   }
   const med = c.b('medaillon', { rotation: M.rotation, echelle: M.echelle, couleur: M.couleur, palette: M.palette ?? [] }, { motif });
-  const commun = { marge: T.marge, fond: T.fond, format: T.format ?? 1 };
-  c.sortie(T.disposition === 'libre'
-    ? c.b('libre', { ...T.libre, ...commun }, { medaillon: med })
-    : c.b('grille', { lignes: T.lignes, colonnes: T.colonnes, pas: T.pas, ...commun }, { medaillon: med }));
+  const commun = { marge: T.marge, fond: T.fond, format: T.format ?? 1, recadrer: T.recadrer ?? 0 };
+  c.sortie(T.disposition === 'libre' ? c.b('libre', { ...T.libre, ...commun }, { medaillon: med })
+    : T.disposition === 'pavage' ? c.b('pavageTableau', { ...T.pavage, ...commun }, { medaillon: med })
+      : c.b('grille', { lignes: T.lignes, colonnes: T.colonnes, pas: T.pas, ...commun }, { medaillon: med }));
   range(c.graphe);
   return {
     nom: `${m.nom ?? 'Tableau'} (nœuds)`, graine: m.graine, ...(m.favoris ? { favoris: [...m.favoris] } : {}),

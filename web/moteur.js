@@ -28,7 +28,7 @@
 //            regle peut être { choix: [noms] } (une règle au hasard)
 //   valeurs : nombre, { choix: [...] }, { hasard: [min, max] }, { var: "nom" }, { plus: [...] }, { fois: [...] },
 //             { div: [a, b] }, { min: [...] }, { max: [...] }, { arrondi: v }, { mod: [a, b] }, { sin | cos: degrés },
-//             { acos: x } (en degrés)
+//             { acos: x } (en degrés), { indice: [v0, v1, …], i: valeur } (l'élément de rang i)
 //   couleurs absolues (pour peindre de la couleur du fond, par exemple) : hx, satx, bx, ax dans t
 
 // Les formes, toutes dans le carré unité centré sur l'origine. Pétale (deux arcs, pointu aux deux bouts), goutte (pointue vers
@@ -94,6 +94,10 @@ function evalue(v, tire, vars) {
   if (v.min) return Math.min(...v.min.map(x => evalue(x, tire, vars)));
   if (v.max) return Math.max(...v.max.map(x => evalue(x, tire, vars)));
   if (v.arrondi !== undefined) return Math.round(evalue(v.arrondi, tire, vars));
+  if (v.indice) { // l'élément de rang i (modulo la longueur) : { indice: [v0, v1, …], i: valeur }
+    const L = v.indice, i = Math.round(evalue(v.i, tire, vars));
+    return evalue(L[((i % L.length) + L.length) % L.length], tire, vars);
+  }
   if (v.sin !== undefined) return Math.sin(evalue(v.sin, tire, vars) * RAD);
   if (v.cos !== undefined) return Math.cos(evalue(v.cos, tire, vars) * RAD);
   if (v.acos !== undefined) return Math.acos(Math.max(-1, Math.min(1, evalue(v.acos, tire, vars)))) / RAD;
@@ -414,7 +418,7 @@ export function aDesTransparences(r) {
 // la seconde applique le seuil de CFDG (0,3 pixel). Renvoie le résultat de developpe() et la vue { cx, cy, ppu }.
 export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims = 3e7 } = {}) {
   const tours = analyse(gram);
-  const marge = gram.marge || 0;
+  const marge = gram.recadre ? 0 : gram.marge || 0;
   let boite;
   if (gram.cadre) {
     boite = gram.cadre;
@@ -423,6 +427,11 @@ export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx
     boite = grossier.boite;
   }
   if (!(boite[2] > boite[0])) boite = [-1, -1, 1, 1]; // rien à dessiner
+  if (gram.recadre) { // recadrer : une largeur imposée (la hauteur suit le format), centrée sur le dessin
+    const [cx, cy] = gram.centre ?? [(boite[0] + boite[2]) / 2, (boite[1] + boite[3]) / 2]; // le centre du tableau, s'il est donné
+    const w = gram.recadre / 2, h = (gram.recadre * hauteur) / largeur / 2;
+    boite = [cx - w, cy - h, cx + w, cy + h];
+  }
   const L = boite[2] - boite[0] + 2 * marge, H = boite[3] - boite[1] + 2 * marge;
   const ppu = Math.min(largeur / L, hauteur / H);
   let r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims });
