@@ -206,6 +206,21 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, ...centre(en.prise(idEmp, 'motifs')) }));
   document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, ...centre(en.prise(idEmp, 'motifs')) }));
   verifie('graphe : lien tiré à la souris', G.liens.length === avant + 1 && G.liens.some(l => l.de === idForme && l.vers === idEmp && l.rang === 3));
+  // les ascenseurs : tirer le curseur horizontal déplace la vue, un clic dans la glissière avance d'une page
+  {
+    en.vue = { x: 0, y: 0, z: 1 }; en.appliqueVue();
+    const [h, v] = en.ascenseurs;
+    verifie('graphe : ascenseurs présents', zone.querySelector('.ascenseur.horizontal .curseur-ascenseur') && zone.querySelector('.ascenseur.vertical .curseur-ascenseur'));
+    const c = centre(h.curseur), x0 = en.vue.x;
+    h.curseur.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, ...c }));
+    h.curseur.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: c.clientX + 50, clientY: c.clientY }));
+    h.curseur.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2 }));
+    verifie('graphe : tirer l\'ascenseur déplace la vue', en.vue.x < x0 - 50 && en.vue.y === 0);
+    const r = v.glissiere.getBoundingClientRect(), y0 = en.vue.y;
+    v.glissiere.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, clientX: r.x + 5, clientY: r.bottom - 2 }));
+    verifie('graphe : clic dans la glissière', en.vue.y < y0);
+    en.vue = { x: 0, y: 0, z: 1 }; en.appliqueVue();
+  }
   const idNombre = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'nombre');
   en.relie(idNombre, idEmp, 'motifs');
   verifie('graphe : type incompatible refusé', !G.liens.some(l => l.de === idNombre && l.vers === idEmp));

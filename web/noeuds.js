@@ -158,7 +158,14 @@ export class EditeurNoeuds {
       el('button', { type: 'button', title: 'Remettre les boîtes du groupe choisi dans le graphe (Ctrl+Alt+G)', onclick: () => this.degrouper() }, 'Dégrouper'),
       this.fil);
     this.message = el('div', { class: 'erreur-noeuds' });
-    z.append(this.plan, this.barre, this.message);
+    // les ascenseurs : la part visible du graphe, et de quoi la déplacer
+    this.ascenseurs = ['horizontal', 'vertical'].map(sens => {
+      const curseur = el('div', { class: 'curseur-ascenseur' });
+      const glissiere = el('div', { class: `ascenseur ${sens}`, title: 'déplacer la vue' }, curseur);
+      this.brancheAscenseur(glissiere, curseur, sens);
+      return { sens, glissiere, curseur };
+    });
+    z.append(this.plan, this.barre, this.message, ...this.ascenseurs.map(a => a.glissiere));
 
     // déplacer le plan
     z.addEventListener('pointerdown', e => {
@@ -172,9 +179,18 @@ export class EditeurNoeuds {
       z.addEventListener('pointermove', bouge);
       z.addEventListener('pointerup', fin);
     });
-    // zoomer autour du pointeur
+    // molette : zoomer autour du pointeur ; Maj+molette : défiler en largeur ; Alt+molette : en hauteur ;
+    // glissement latéral du pavé tactile : défiler
     z.addEventListener('wheel', e => {
       e.preventDefault();
+      if (e.shiftKey || e.altKey || (e.deltaMode === 0 && e.deltaX !== 0)) {
+        const k = e.deltaMode === 1 ? 20 : 1; // molette par lignes (Firefox)
+        if (e.shiftKey) this.vue.x -= (e.deltaY || e.deltaX) * k;
+        else if (e.altKey) this.vue.y -= e.deltaY * k;
+        else { this.vue.x -= e.deltaX; this.vue.y -= e.deltaY; }
+        this.appliqueVue();
+        return;
+      }
       const r = z.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
       const f = Math.exp(-e.deltaY * 0.0015), nz = Math.min(2.5, Math.max(0.2, this.vue.z * f));
       this.vue.x = px - (px - this.vue.x) * (nz / this.vue.z);
@@ -198,6 +214,63 @@ export class EditeurNoeuds {
 
   appliqueVue() {
     this.plan.style.transform = `translate(${this.vue.x}px, ${this.vue.y}px) scale(${this.vue.z})`;
+    this.majAscenseurs();
+  }
+
+  // --- ascenseurs ---------------------------------------------------------------------------------------------------------
+
+  // L'étendue à parcourir, en coordonnées du plan : les boîtes (avec une marge) et ce qui est visible.
+  etendue() {
+    const W = this.zone.clientWidth || 1, H = this.zone.clientHeight || 1, z = this.vue.z;
+    const vue = [-this.vue.x / z, -this.vue.y / z, (W - this.vue.x) / z, (H - this.vue.y) / z];
+    const N = Object.entries(this.G?.noeuds ?? {});
+    let b = [...vue];
+    for (const [id, n] of N) {
+      const h = this.elements?.[id]?.offsetHeight || 120;
+      b = [Math.min(b[0], n.x - 100), Math.min(b[1], n.y - 100), Math.max(b[2], n.x + LARGEUR_BOITE + 100), Math.max(b[3], n.y + h + 100)];
+    }
+    return { vue, tout: b };
+  }
+
+  majAscenseurs() {
+    if (!this.ascenseurs) return;
+    const { vue, tout } = this.etendue();
+    for (const { sens, glissiere, curseur } of this.ascenseurs) {
+      const [a, b] = sens === 'horizontal' ? [0, 2] : [1, 3];
+      const long = tout[b] - tout[a], part = (vue[b] - vue[a]) / long, debut = (vue[a] - tout[a]) / long;
+      glissiere.classList.toggle('inutile', part >= 0.999); // tout est visible
+      curseur.style[sens === 'horizontal' ? 'left' : 'top'] = `${debut * 100}%`;
+      curseur.style[sens === 'horizontal' ? 'width' : 'height'] = `${Math.max(part * 100, 4)}%`;
+    }
+  }
+
+  brancheAscenseur(glissiere, curseur, sens) {
+    const horiz = sens === 'horizontal';
+    // tirer le curseur : la vue suit, proportionnellement à l'étendue
+    curseur.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      const depart = horiz ? e.clientX : e.clientY, { tout } = this.etendue();
+      const long = horiz ? tout[2] - tout[0] : tout[3] - tout[1], piste = horiz ? glissiere.clientWidth : glissiere.clientHeight;
+      const v0 = horiz ? this.vue.x : this.vue.y;
+      capture(curseur, e.pointerId);
+      const suit = m => {
+        const d = ((horiz ? m.clientX : m.clientY) - depart) * (long / piste) * this.vue.z;
+        if (horiz) this.vue.x = v0 - d; else this.vue.y = v0 - d;
+        this.appliqueVue();
+      };
+      const fin = () => { curseur.removeEventListener('pointermove', suit); curseur.removeEventListener('pointerup', fin); };
+      curseur.addEventListener('pointermove', suit);
+      curseur.addEventListener('pointerup', fin);
+    });
+    // un clic dans la glissière : une page vers le clic
+    glissiere.addEventListener('pointerdown', e => {
+      if (e.target !== glissiere) return;
+      e.stopPropagation();
+      const r = curseur.getBoundingClientRect(), avant = horiz ? e.clientX < r.left : e.clientY < r.top;
+      const page = (horiz ? this.zone.clientWidth : this.zone.clientHeight) * 0.9;
+      if (horiz) this.vue.x += avant ? page : -page; else this.vue.y += avant ? page : -page;
+      this.appliqueVue();
+    });
   }
 
   // Cadrer : tout le graphe visible.
@@ -229,7 +302,7 @@ export class EditeurNoeuds {
       ? el('button', { type: 'button', class: 'discret', onclick: () => this.sortDe(0) }, 'médaillon')
       : el('span', {}, ' › ', el('button', { type: 'button', class: 'discret', onclick: () => this.sortDe(i) }, g.nomGroupe ?? 'groupe'))));
     this.appliqueVue();
-    requestAnimationFrame(() => this.dessineLiens());
+    requestAnimationFrame(() => { this.dessineLiens(); this.majAscenseurs(); });
     this.dessinePanneau();
   }
 
