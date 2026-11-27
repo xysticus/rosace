@@ -5,12 +5,18 @@
 <!-- Essais de l'éditeur dans un vrai navigateur (non publiée) : python3 -m http.server -d web, puis /essais.html
      (/essais.html?capture pour une capture d'écran sans affichage : la galerie y dessine sans rendre la main) -->
 <pre id="resultat">essais en cours…</pre>
+<script>
+  // toute erreur s'affiche à la place du résultat
+  addEventListener('error', e => { document.getElementById('resultat').textContent = 'ERREUR : ' + e.message; });
+  addEventListener('unhandledrejection', e => { document.getElementById('resultat').textContent = 'ERREUR : ' + (e.reason?.stack ?? e.reason); });
+</script>
 <div id="editeur" class="editeur" hidden></div>
 <script type="module">
 import { Editeur } from './editeur.js';
 import { OEUVRES, compile } from './modele.js';
 import { developpePourImage } from './moteur.js';
 import { Galerie } from './galerie.js';
+import { demande } from './dialogue.js';
 
 const lignes = [];
 let echecs = 0;
@@ -133,10 +139,45 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   gal.ferme();
 }
 
+// fenêtres de dialogue
+{
+  const boutons = [{ valeur: 'enregistrer', texte: 'Enregistrer d\'abord' }, { valeur: 'perdre', texte: 'Perdre les modifications' },
+    { valeur: null, texte: 'Annuler', principal: true }];
+  let p = demande({ titre: 'Essai', message: 'question', nePlusDemander: true, boutons });
+  const d = document.querySelector('dialog.dialogue');
+  verifie('dialogue ouvert', d.open && d.querySelectorAll('button').length === 3);
+  d.querySelector('input[type=checkbox]').checked = true;
+  [...d.querySelectorAll('button')].find(b => b.textContent === 'Perdre les modifications').click();
+  let rep = await p;
+  verifie('dialogue : bouton et « Ne plus demander »', rep.bouton === 'perdre' && rep.nePlus === true && !d.open);
+  p = demande({ titre: 'Nom', saisie: 'abc', boutons: [{ valeur: null, texte: 'Annuler' }, { valeur: 'ok', texte: 'Enregistrer', principal: true }] });
+  d.querySelector('.saisie').value = ' mon tableau ';
+  d.querySelector('.saisie').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  rep = await p;
+  verifie('dialogue : saisie validée par Entrée', rep.bouton === 'ok' && rep.texte === 'mon tableau');
+  // enchaînement immédiat (comme « Enregistrer d'abord » puis le nom) : la seconde fenêtre ne doit pas se fermer seule
+  p = demande({ titre: 'Première', boutons });
+  [...d.querySelectorAll('button')].find(b => b.textContent === 'Enregistrer d\'abord').click();
+  await p;
+  const p2 = demande({ titre: 'Seconde', saisie: 'x', boutons: [{ valeur: null, texte: 'Annuler' }, { valeur: 'ok', texte: 'OK', principal: true }] });
+  d.dispatchEvent(new Event('close')); // l'événement close en retard de la première fenêtre
+  verifie('dialogue : la seconde fenêtre reste ouverte', d.open && d.querySelector('h2').textContent === 'Seconde');
+  d.querySelector('.saisie').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  verifie('dialogue : la seconde répond', (await p2).bouton === 'ok');
+  p = demande({ titre: 'Annuler', boutons });
+  [...d.querySelectorAll('button')].find(b => b.textContent === 'Annuler').click();
+  rep = await p;
+  verifie('dialogue : fermé sans choix', rep.bouton === null);
+}
+
 let r;
 try { r = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }
 verifie('le modèle édité se développe', r && r.nTours > 0 && !r.coupe);
 
+if (location.search.includes('dialogue')) demande({ titre: 'Modifications non enregistrées',
+  message: 'Le tableau affiché a des modifications qui ne sont enregistrées nulle part. En ouvrant un autre tableau, elles seront perdues.',
+  nePlusDemander: true, boutons: [{ valeur: 'e', texte: 'Enregistrer d\'abord' }, { valeur: 'p', texte: 'Perdre les modifications' },
+    { valeur: null, texte: 'Annuler', principal: true }] });
 document.getElementById('resultat').textContent = `${echecs ? echecs + ' ÉCHEC(S)' : 'TOUT VA BIEN'}\n\n${lignes.join('\n')}`;
 </script>
 </body>

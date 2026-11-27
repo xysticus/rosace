@@ -101,3 +101,14 @@ details.plie > summary { cursor: pointer; }
 .vignette figcaption { display: flex; justify-content: space-between; align-items: center; font: 12px ui-monospace, monospace; color: var(--discret); }
 .toile-cadre img { object-fit: contain; }
 #etiquetteTableau { min-width: 4.6em; }
+
+/* fenêtres de dialogue */
+.dialogue { border: 1px solid var(--bord); border-radius: 10px; background: var(--carte); color: var(--texte); padding: 18px 20px;
+  max-width: min(92vw, 30em); box-shadow: 0 10px 40px #0006; }
+.dialogue::backdrop { background: #0007; }
+.dialogue h2 { margin: 0 0 8px; font-size: 1.1em; }
+.dialogue p { margin: 0 0 12px; }
+.dialogue .saisie { width: 100%; margin-bottom: 12px; }
+.dialogue .case { margin-bottom: 12px; color: var(--discret); }
+.boutons-dialogue { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.boutons-dialogue .principal { background: var(--accent); color: var(--fond); border-color: var(--accent); }

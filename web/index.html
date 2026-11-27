@@ -28,6 +28,7 @@
         <button id="exporter" type="button">Exporter en JSON</button>
         <label class="bouton">Importer un JSON <input id="importer" type="file" accept=".json,application/json" hidden></label>
         <button id="supprimer" type="button">Supprimer de « Mes tableaux »</button>
+        <label class="case"><input type="checkbox" id="avertir"> Avertir avant de perdre des modifications</label>
         <label class="case">Résolution
           <select id="resolution">
             <option value="1">écran</option>
@@ -53,6 +54,12 @@
   </section>
   <aside id="editeur" class="editeur" aria-label="Réglages du tableau"></aside>
 </div>
+<script>
+  // une erreur inattendue s'affiche sous l'image (utile sur téléphone, sans console)
+  const signale = texte => { const m = document.getElementById('message'); if (m) { m.textContent = `Erreur : ${texte}`; m.className = 'message erreur'; } };
+  addEventListener('error', e => signale(e.message));
+  addEventListener('unhandledrejection', e => signale(e.reason?.message ?? e.reason));
+</script>
 <script type="module" src="interface.js"></script>
 </body>
 </html>

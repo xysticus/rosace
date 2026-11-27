@@ -9,10 +9,11 @@ import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
 import { encode, decode } from './partage.js';
 import { Galerie } from './galerie.js';
+import { demande } from './dialogue.js';
 
 const $ = id => document.getElementById(id);
 const toile = $('toile');
-const CLE_MES_TABLEAUX = 'rosace.mesTableaux', CLE_RESOLUTION = 'rosace.resolution';
+const CLE_MES_TABLEAUX = 'rosace.mesTableaux', CLE_RESOLUTION = 'rosace.resolution', CLE_NE_PLUS_DEMANDER = 'rosace.perdreSansDemander';
 
 // --- stockage local (peut être indisponible : navigation privée, etc.) ---------------------------------------------------
 
@@ -149,9 +150,9 @@ function dessine() {
 }
 
 // Redessine au plus une fois par image d'écran ; l'adresse est mise à jour un peu après.
-let demande = 0, attenteAdresse;
+let dessinPrevu = 0, attenteAdresse;
 function planifie(immediat = false) {
-  if (!demande) demande = requestAnimationFrame(() => { demande = 0; dessine(); });
+  if (!dessinPrevu) dessinPrevu = requestAnimationFrame(() => { dessinPrevu = 0; dessine(); });
   clearTimeout(attenteAdresse);
   attenteAdresse = setTimeout(ecritAdresse, immediat ? 0 : 400);
 }
@@ -200,12 +201,25 @@ $('boutonGalerie').addEventListener('click', () => galerie.bascule());
 
 // --- barre --------------------------------------------------------------------------------------------------------------
 
-$('tableau').addEventListener('change', () => {
-  if (estModifie() && !confirm('Les modifications du tableau affiché ne sont pas enregistrées : elles vont être perdues. Continuer ?')) {
-    majListe(); // on reste sur le tableau en cours
-    return;
+$('tableau').addEventListener('change', async () => {
+  const choisi = $('tableau').value;
+  if (estModifie() && !lisStockage(CLE_NE_PLUS_DEMANDER, false)) {
+    majListe(); // la liste revient sur le tableau en cours pendant la question
+    const r = await demande({
+      titre: 'Modifications non enregistrées',
+      message: 'Le tableau affiché a des modifications qui ne sont enregistrées nulle part. En ouvrant un autre tableau, elles seront perdues.',
+      nePlusDemander: true,
+      boutons: [
+        { valeur: 'enregistrer', texte: 'Enregistrer d\'abord' },
+        { valeur: 'perdre', texte: 'Perdre les modifications' },
+        { valeur: null, texte: 'Annuler', principal: true },
+      ],
+    });
+    if (r.bouton && r.nePlus) ecrisStockage(CLE_NE_PLUS_DEMANDER, true);
+    if (r.bouton === 'enregistrer' && !(await enregistre())) return;
+    if (!r.bouton) return;
   }
-  const [type, ...reste] = $('tableau').value.split(':');
+  const [type, ...reste] = choisi.split(':');
   const cle = reste.join(':');
   if (type === 'oeuvre' || type === 'exemple') charge(COLLECTIONS[type][cle], { type, id: cle });
   else if (type === 'perso' && mesTableaux()[cle]) charge(mesTableaux()[cle], { type, nom: cle });
@@ -217,22 +231,41 @@ $('hasard').addEventListener('click', () => {
   planifie();
 });
 
-$('enregistrer').addEventListener('click', () => {
+// Enregistrer dans « Mes tableaux » ; renvoie vrai si c'est fait.
+async function enregistre() {
   const propose = source?.type === 'perso' ? source.nom : `${modele.nom ?? 'Tableau'} (variante)`;
-  const nom = prompt('Nom du tableau (gardé dans ce navigateur) :', propose)?.trim();
-  if (!nom) return;
+  const r = await demande({
+    titre: 'Enregistrer', message: 'Nom du tableau (gardé dans « Mes tableaux », dans ce navigateur) :', saisie: propose,
+    boutons: [{ valeur: null, texte: 'Annuler' }, { valeur: 'ok', texte: 'Enregistrer', principal: true }],
+  });
+  const nom = r.texte;
+  if (r.bouton !== 'ok' || !nom) return false;
   const mes = mesTableaux();
-  if (nom in mes && !(source?.type === 'perso' && source.nom === nom) && !confirm(`« ${nom} » existe déjà : le remplacer ?`)) return;
+  if (nom in mes && !(source?.type === 'perso' && source.nom === nom)) {
+    const r2 = await demande({
+      titre: 'Ce nom existe déjà', message: `« ${nom} » est déjà dans « Mes tableaux ». Le remplacer ?`,
+      boutons: [{ valeur: null, texte: 'Annuler', principal: true }, { valeur: 'ok', texte: 'Remplacer' }],
+    });
+    if (r2.bouton !== 'ok') return false;
+  }
   modele.nom = nom;
   mes[nom] = copie(modele);
-  if (!ecrisStockage(CLE_MES_TABLEAUX, mes)) { message('Impossible d\'enregistrer dans ce navigateur : utilise le lien ou l\'export JSON.', true); return; }
+  if (!ecrisStockage(CLE_MES_TABLEAUX, mes)) { message('Impossible d\'enregistrer dans ce navigateur : utilise le lien ou l\'export JSON.', true); return false; }
   source = { type: 'perso', nom };
   remplisListe();
   message(`Enregistré : « ${nom} ».`);
-});
+  return true;
+}
+$('enregistrer').addEventListener('click', () => enregistre());
 
-$('supprimer').addEventListener('click', () => {
-  if (source?.type !== 'perso' || !confirm(`Supprimer « ${source.nom} » de « Mes tableaux » ?`)) return;
+$('supprimer').addEventListener('click', async () => {
+  document.querySelector('.menu').open = false;
+  if (source?.type !== 'perso') return;
+  const r = await demande({
+    titre: 'Supprimer', message: `Supprimer « ${source.nom} » de « Mes tableaux » ?`,
+    boutons: [{ valeur: null, texte: 'Annuler', principal: true }, { valeur: 'ok', texte: 'Supprimer' }],
+  });
+  if (r.bouton !== 'ok') return;
   const mes = mesTableaux();
   delete mes[source.nom];
   ecrisStockage(CLE_MES_TABLEAUX, mes);
@@ -306,6 +339,10 @@ $('importer').addEventListener('change', async () => {
     message(`Import impossible : ${e.message}`, true);
   }
 });
+
+// « Ne plus demander » (fenêtre de modifications perdues) se défait ici
+$('avertir').addEventListener('change', () => ecrisStockage(CLE_NE_PLUS_DEMANDER, !$('avertir').checked));
+document.querySelector('.menu').addEventListener('toggle', () => { $('avertir').checked = !lisStockage(CLE_NE_PLUS_DEMANDER, false); });
 
 $('resolution').value = lisStockage(CLE_RESOLUTION, 'dpr');
 $('resolution').addEventListener('change', () => { ecrisStockage(CLE_RESOLUTION, $('resolution').value); planifie(); });
