@@ -463,16 +463,24 @@ export class EditeurNoeuds {
       const gid = grouperBoites(this.G, [...this.choix], 'groupe');
       this.choix = new Set([gid]); this.selection = gid;
       this.modifie();
-      this.signale(null, 'groupe créé : double-clic pour y entrer (le style est le même, les tirages au hasard changent)');
+      // des groupes existants qui n'alimentaient que la sélection sont entrés aussi : le dire (il faudra les dégrouper à part)
+      const interieurs = Object.values(this.G.noeuds[gid].reglages.graphe.noeuds).filter(n => n.type === 'groupe').length;
+      this.signale(null, `groupe créé${interieurs ? `, qui contient ${interieurs} autre${interieurs > 1 ? 's' : ''} groupe${interieurs > 1 ? 's' : ''}` : ''} : ` +
+        'double-clic pour y entrer (le style est le même, les tirages au hasard changent)');
     } catch (e) { this.signale(null, `impossible de grouper : ${e.message}`); }
   }
 
+  // Dégroupe tous les groupes choisis ; les boîtes sorties restent choisies : un nouveau clic dégroupe les groupes qu'elles
+  // contenaient, sans avoir à les choisir.
   degrouper() {
-    const id = this.selection;
-    if (!id || this.G.noeuds[id]?.type !== 'groupe') { this.signale(null, 'choisir d\'abord un groupe'); return; }
-    const ids = degrouperBoite(this.G, id);
-    this.choix = new Set(ids); this.selection = null;
+    const groupes = [...new Set([...this.choix, this.selection])].filter(id => id && this.G.noeuds[id]?.type === 'groupe');
+    if (!groupes.length) { this.signale(null, 'choisir d\'abord un groupe'); return; }
+    const sorties = groupes.flatMap(id => degrouperBoite(this.G, id));
+    this.choix = new Set(sorties);
+    this.selection = sorties.find(id => this.G.noeuds[id].type === 'groupe') ?? null;
+    const restants = sorties.filter(id => this.G.noeuds[id].type === 'groupe').length;
     this.modifie();
+    if (restants) this.signale(null, `il en sort ${restants} groupe${restants > 1 ? 's' : ''} : « Dégrouper » encore pour l${restants > 1 ? 'es' : 'e'} défaire`);
   }
 
   supprime(id, enregistre = true) {

@@ -267,6 +267,17 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   en.selectionne(gid2);
   [...zone.querySelectorAll('.barre-noeuds button')].find(b => b.textContent === 'Dégrouper').click();
   verifie('graphe : dégrouper', !G2.noeuds[gid2] && parType('tour').length === 3 && en.choix.size === 2);
+  // groupe dans un groupe : deux clics sur Dégrouper suffisent, sans rien choisir entre les deux
+  const bouton = t => [...zone.querySelectorAll('.barre-noeuds button')].find(b => b.textContent === t);
+  const tCoeur = Object.keys(G2.noeuds).find(k => G2.noeuds[k].type === 'tour' && G2.noeuds[k].reglages.forme === 'CIRCLE');
+  en.selectionne(tCoeur); bouton('Grouper').click();                         // groupe 1 : la tour du cœur
+  const g1 = en.selection;
+  en.selectionne(G2.liens.find(l => l.de === g1).vers); bouton('Grouper').click(); // groupe 2 : le Transformer, qui entraîne le groupe 1
+  verifie('graphe : grouper signale le groupe intégré', /contient 1 autre groupe/.test(zone.querySelector('.erreur-noeuds').textContent));
+  bouton('Dégrouper').click();
+  bouton('Dégrouper').click();
+  verifie('graphe : deux clics sur Dégrouper défont deux niveaux', parType('groupe').length === 0 && parType('tour').length === 3);
+
   // rectangle (Maj + tirer sur le fond) autour de toute la zone : toutes les boîtes visibles
   const rz = zone.getBoundingClientRect();
   zone.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, shiftKey: true, clientX: rz.left + 2, clientY: rz.top + 2 }));
