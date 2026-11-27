@@ -698,8 +698,8 @@ export class EditeurNoeuds {
   }
 
   // Les réglages d'une boîte, avec les champs des panneaux (curseur et valeur).
-  champsBoite(id, n) {
-    const R = n.reglages, o = this.outils, G = this.G;
+  champsBoite(id, n, G = this.G) { // G : le graphe qui contient la boîte (ses liens disent quels réglages sont reliés)
+    const R = n.reglages, o = this.outils;
     const lies = new Set(G.liens.filter(l => l.vers === id && l.entree.startsWith('reglage:')).map(l => l.entree.slice(8)));
     const champs = [];
     for (const [cle, v] of Object.entries(R)) {
@@ -805,17 +805,35 @@ export class EditeurNoeuds {
 
   dessineListe() {
     this.zone.classList.add('cache');
-    const G = this.modele.graphe;
-    const ordre = Object.entries(G.noeuds).sort(([, a], [, b]) => a.x - b.x || a.y - b.y);
+    const boites = this.listeBoites(this.modele.graphe);
     this.panneau.replaceChildren(
-      el('p', { class: 'aide' }, 'Ce tableau est un graphe de boîtes : on le compose sur ordinateur. Ici, on règle ses boîtes.'),
-      ...ordre.filter(([, n]) => Object.values(n.reglages).some(v => estValeur(v) || (v && v.h !== undefined)))
-        .map(([id, n]) => {
-          const st = sousTitreDe(n);
-          const d = el('details', { class: 'panneau' },
-            el('summary', {}, BOITES[n.type].titre, st ? ` · ${st}` : '', ' ', el('span', { class: 'proba' }, id)));
-          d.append(el('div', {}, ...this.champsBoite(id, n)));
-          return d;
-        }));
+      el('p', { class: 'aide' }, 'Ce tableau est un graphe de boîtes : on le compose sur ordinateur. Ici, on règle ses boîtes ' +
+        '(un groupe montre ses entrées, puis les boîtes qu\'il contient).'),
+      ...boites);
+  }
+
+  // Les boîtes à régler d'un graphe, de gauche à droite ; un groupe : ses entrées puis ses boîtes intérieures, repliables.
+  listeBoites(G) {
+    const aRegler = n => ['rosace', 'flocon', 'medaillon'].includes(n.type)
+      || Object.values(n.reglages).some(v => estValeur(v) || (v && typeof v === 'object' && v.h !== undefined));
+    const titre = (id, n) => { // le titre, le sous-titre, et les deux premiers réglages modifiés : pour s'y retrouver
+      const st = sousTitreDe(n), B = BOITES[n.type];
+      const modifies = Object.entries(n.reglages).filter(([k, v]) => estValeur(v) && v !== null && !egal(v, B.reglages[k])).slice(0, 2)
+        .map(([k, v]) => `${libelle(n.type, k)} ${fmt(v)}`);
+      return el('summary', {}, B.titre, st ? ` · ${st}` : '', ' ', el('span', { class: 'proba' }, id),
+        modifies.length ? el('span', { class: 'resume-reglages' }, modifies.join(' · ')) : null);
+    };
+    const resultat = [];
+    for (const [id, n] of Object.entries(G.noeuds).sort(([, a], [, b]) => a.x - b.x || a.y - b.y)) {
+      if (n.type === 'groupe') {
+        const interieur = n.reglages.graphe ? this.listeBoites(n.reglages.graphe) : [];
+        if (!interieur.length && !parametresDuGroupe(n).length) continue;
+        resultat.push(el('details', { class: 'panneau groupe-liste' }, titre(id, n),
+          el('div', {}, ...this.champsBoite(id, n, G), ...interieur)));
+      } else if (aRegler(n)) {
+        resultat.push(el('details', { class: 'panneau' }, titre(id, n), el('div', {}, ...this.champsBoite(id, n, G))));
+      }
+    }
+    return resultat;
   }
 }

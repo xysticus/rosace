@@ -241,8 +241,21 @@ de pointeur, refus, valeur modifiée dans une boîte, annuler, rétablir, suppri
   le style est le même, les tirages au hasard changent.
 - Un test de syntaxe de tous les modules (`tests/syntaxe.test.js`) : `node --check` laissait passer une erreur.
 
-Reste (étape 4) : entrées de groupe (paramètres exposés), copier / coller, boîtes Répéter en grille et Placer aux sommets,
-Palette, et le confort au doigt pour régler les boîtes sur téléphone.
+### 9 quinquies. Étape 4 faite (2026-11-28)
+
+- **Entrées de groupe** : une boîte « Entrée du groupe » (nom, valeur par défaut) ajoute une prise réglable à la boîte du
+  groupe ; traduites en paramètres de la règle du groupe, transmis à ses règles intérieures (portée propre à chaque groupe).
+  Grouper transforme un lien de valeur venant de l'extérieur en entrée (seuls les motifs extérieurs sont refusés) ; dégrouper
+  rétablit les liens.
+- **Copier, coller, dupliquer** (Ctrl+C, Ctrl+V, Ctrl+D, boutons) : le presse-papiers est gardé dans le navigateur, on colle
+  aussi dans un autre tableau.
+- **Répéter en grille** (colonnes × lignes, centrée ou non) et **Placer aux sommets** (polygone, copies tournées vers
+  l'extérieur ou gardant leur orientation) ; **palette** de la boîte Médaillon réglable dans le panneau.
+- **Téléphone** : la liste des réglages montre les groupes, leurs entrées et leurs boîtes intérieures, repliables ; chaque
+  boîte s'y reconnaît à ses deux premiers réglages modifiés.
+
+Le programme de l'étude est réalisé. Pistes pour la suite : des sorties de valeurs pour les groupes, des boîtes de couleur
+(une couleur reliable comme un nombre), un mode « réglage rapide » qui expose sur la page les entrées du groupe principal.
 
 ## 10. Conclusion
 

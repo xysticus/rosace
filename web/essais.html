@@ -341,6 +341,12 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   verifie('graphe : régler l\'entrée sur le groupe', Gf.noeuds[idSommets].reglages.parametres.petite === 0.3);
   let rfe; try { rfe = developpePourImage(compileTableau(mfe), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
   verifie('graphe : le groupe à entrée se développe', rfe && rfe.nTours > 1000);
+  // téléphone : la liste des réglages montre le groupe, son entrée et ses boîtes intérieures
+  en.dessineListe();
+  const groupeListe = panneau.querySelector('details.groupe-liste');
+  verifie('téléphone : le groupe et ses boîtes intérieures dans la liste', groupeListe && groupeListe.querySelectorAll('details').length >= 5
+    && [...groupeListe.querySelectorAll('label.champ span')].some(e => e.textContent === 'petite'));
+  zone.classList.remove('cache');
 
   // boîtes fournies : la Rosace d'un tableau converti se règle avec les panneaux des rosaces
   const { enNoeuds } = await import('./conversion.js');
