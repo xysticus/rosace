@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosace</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="rosace.css">
+</head>
+<body>
+<header>
+  <h1>Rosace <small>prototype de rendu</small></h1>
+  <div class="reglages">
+    <label>Œuvre <select id="oeuvre"></select></label>
+    <label>Graine <input id="graine" size="10" autocomplete="off"></label>
+    <button id="hasard" title="Graine au hasard">🎲</button>
+    <label>Résolution <select id="resolution">
+      <option value="1">écran</option>
+      <option value="dpr" selected>écran × densité</option>
+      <option value="2">× 2</option>
+    </select></label>
+    <label class="case"><input type="checkbox" id="voirOriginal" checked> original</label>
+  </div>
+</header>
+<main>
+  <figure class="cadre"><canvas id="toile"></canvas><figcaption>Rosace</figcaption></figure>
+  <figure class="cadre" id="cadreOriginal"><img id="original" alt="Rendu d'origine (galerie Context Free)"><figcaption>Original (Context Free)</figcaption></figure>
+</main>
+<p id="mesures" class="mesures"></p>
+<script type="module" src="interface.js"></script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+// Moteur de Rosace : développe une grammaire (règles à versions pondérées, à la manière de CFDG) en une liste de « tours ».
+//
+// Une tour est une primitive redessinée n fois, chaque fois transformée par une similitude T (échelle s, rotation θ autour de
+// l'origine), avec un z et une couleur qui dérivent : c'est le motif `tower { TRIANGLE {} tower {z 1 s .99 b .03} }` des
+// œuvres CFDG. Le moteur la reconnaît et ne la déroule pas : c'est le processeur graphique qui dessine ses n étages.
+// Une primitive isolée est une tour à un seul étage.
+//
+// Le hasard est positionnel : chaque appel de règle reçoit une graine tirée de celle de son parent et de son rang. La structure
+// de l'image ne dépend donc ni de la résolution (le seuil d'arrêt), ni de l'ordre de développement.
+//
+// Format de la grammaire : voir prereglages.js.
+
+export const FORMES = { TRIANGLE: 0, CIRCLE: 1, SQUARE: 2 };
+
+// Nombre de flottants par tour dans le tableau de sortie (7 texels RGBA, lus par rendu_gl.js).
+export const TAILLE_TOUR = 28;
+// Disposition :
+//  0- 5  M : matrice affine de l'appel (a b c d e f : x' = a x + c y + e, y' = b x + d y + f)
+//  6-11  P : matrice propre de la primitive dans la règle de la tour
+// 12-15  s, θ (radians), z0, dz
+// 16-19  couleur de départ h (degrés), sat, b, alpha
+// 20-23  dérive de couleur par étage dh, dsat, db, dalpha
+// 24-27  n (étages), forme, taille de départ (unités), réservé
+
+export const ETAGES_MAX = 4095;
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Hachage et hasard
+
+function fmix(h) {
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+export function combine(a, b) {
+  return fmix((Math.imul(a ^ 0x27d4eb2f, 0x165667b1) + Math.imul(b + 1, 0x9e3779b9)) | 0);
+}
+export function graineDeTexte(texte) {
+  let h = 0x811c9dc5;
+  for (const c of String(texte)) h = Math.imul(h ^ c.codePointAt(0), 0x01000193);
+  return fmix(h);
+}
+// Tirages successifs d'un nœud : u(0), u(1)… dans [0, 1).
+function tireur(graine) {
+  let j = 0;
+  return () => combine(graine, 0x40000000 + j++) / 4294967296;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Valeurs : nombre, ou { choix: [...] } (un au hasard), { hasard: [min, max] }, { var: "nom" }, { plus: [v, v, ...] }
+
+function evalue(v, tire, vars) {
+  if (typeof v === 'number') return v;
+  if (Array.isArray(v)) return v.map(x => evalue(x, tire, vars));
+  if (v.choix) return evalue(v.choix[Math.floor(tire() * v.choix.length)], tire, vars);
+  if (v.hasard) { const [a, b] = v.hasard; return a + (b - a) * tire(); }
+  if (v.var !== undefined) {
+    if (!(v.var in vars)) throw new Error(`variable inconnue : ${v.var}`);
+    return vars[v.var];
+  }
+  if (v.plus) return v.plus.reduce((s, x) => s + evalue(x, tire, vars), 0);
+  throw new Error(`valeur incomprise : ${JSON.stringify(v)}`);
+}
+const estConstante = v => typeof v === 'number' || (Array.isArray(v) && v.every(x => typeof x === 'number'));
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Matrices affines [a, b, c, d, e, f]
+
+const IDENTITE = [1, 0, 0, 1, 0, 0];
+function compose(m, n) { // m ∘ n
+  return [
+    m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
+  ];
+}
+const RAD = Math.PI / 180;
+
+// Ajustements d'un appel, dans l'ordre canonique de CFDG (accolades en CFDG 2, crochets simples en CFDG 3) :
+// translation, rotation, échelle, cisaillement, miroir. Renvoie { m, z, h, sat, b, a }.
+function ajustement(t) {
+  let m = IDENTITE;
+  if (t.x || t.y) m = compose(m, [1, 0, 0, 1, t.x || 0, t.y || 0]);
+  if (t.r) { const c = Math.cos(t.r * RAD), s = Math.sin(t.r * RAD); m = compose(m, [c, s, -s, c, 0, 0]); }
+  if (t.s !== undefined) {
+    const [sx, sy] = Array.isArray(t.s) ? t.s : [t.s, t.s];
+    m = compose(m, [sx, 0, 0, sy, 0, 0]);
+  }
+  if (t.skew) {
+    const [kx, ky] = t.skew;
+    m = compose(m, [1, Math.tan(ky * RAD), Math.tan(kx * RAD), 1, 0, 0]);
+  }
+  if (t.f !== undefined) { // miroir par rapport à la droite d'angle f
+    const c = Math.cos(2 * t.f * RAD), s = Math.sin(2 * t.f * RAD);
+    m = compose(m, [c, s, s, -c, 0, 0]);
+  }
+  return { m, z: t.z || 0, h: t.h || 0, sat: t.sat || 0, b: t.b || 0, a: t.a || 0 };
+}
+
+// Ajustement relatif de CFDG : vers 1 si d > 0, vers 0 si d < 0, d'une fraction |d| de la distance restante.
+export const ajuste = (v, d) => (d > 0 ? v + d * (1 - v) : v + d * v);
+function ajusteCouleur(c, aj) {
+  return {
+    h: (((c.h + aj.h) % 360) + 360) % 360,
+    sat: ajuste(c.sat, aj.sat), b: ajuste(c.b, aj.b), a: ajuste(c.a, aj.a),
+  };
+}
+// Couleur de départ de CFDG : noir opaque. Fond par défaut : blanc.
+export const NOIR = { h: 0, sat: 0, b: 0, a: 1 };
+export function couleurDeFond(fond = {}) {
+  return ajusteCouleur({ h: 0, sat: 0, b: 1, a: 1 }, { h: fond.h || 0, sat: fond.sat || 0, b: fond.b || 0, a: fond.a || 0 });
+}
+
+function evalueT(t, tire, vars) {
+  const r = {};
+  for (const k in t) r[k] = evalue(t[k], tire, vars);
+  return r;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Analyse : quelles règles sont des tours ?
+
+const CLES_PAS = new Set(['s', 'r', 'z', 'h', 'sat', 'b', 'a']);
+const CLES_PRIM = new Set(['x', 'y', 'r', 's', 'skew', 'f', 'z']);
+
+export function analyse(gram) {
+  const tours = {};
+  for (const [nom, versions] of Object.entries(gram.regles)) {
+    if (versions.length !== 1) continue;
+    const v = versions[0];
+    if (v.vars || v.appels.length !== 2) continue;
+    const prim = v.appels.find(a => a.forme), soi = v.appels.find(a => a.regle === nom);
+    if (!prim || !soi || prim.repete || soi.repete) continue;
+    const tp = prim.t || {}, ts = soi.t || {};
+    if (!Object.keys(ts).every(k => CLES_PAS.has(k) && estConstante(ts[k]) && !Array.isArray(ts[k]))) continue;
+    if (!Object.keys(tp).every(k => CLES_PRIM.has(k) && estConstante(tp[k]))) continue;
+    const s = ts.s === undefined ? 1 : ts.s;
+    if (!(s > 0 && s < 1)) continue;
+    tours[nom] = {
+      forme: FORMES[prim.forme], P: ajustement(tp).m, zP: tp.z || 0,
+      s, theta: (ts.r || 0) * RAD, dz: ts.z || 0,
+      dh: ts.h || 0, dsat: ts.sat || 0, db: ts.b || 0, da: ts.a || 0,
+    };
+  }
+  return tours;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Développement
+
+const taille = m => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+
+class Sortie {
+  constructor() { this.buf = new Float32Array(TAILLE_TOUR * 4096); this.n = 0; this.nPrims = 0; }
+  ajoute(M, P, s, theta, z0, dz, c, dh, dsat, db, da, n, forme) {
+    if (this.n * TAILLE_TOUR >= this.buf.length) {
+      const b = new Float32Array(this.buf.length * 2); b.set(this.buf); this.buf = b;
+    }
+    const o = this.n * TAILLE_TOUR, b = this.buf;
+    b.set(M, o); b.set(P, o + 6);
+    b[o + 12] = s; b[o + 13] = theta; b[o + 14] = z0; b[o + 15] = dz;
+    b[o + 16] = c.h; b[o + 17] = c.sat; b[o + 18] = c.b; b[o + 19] = c.a;
+    b[o + 20] = dh; b[o + 21] = dsat; b[o + 22] = db; b[o + 23] = da;
+    b[o + 24] = n; b[o + 25] = forme; b[o + 26] = taille(compose(M, P)); b[o + 27] = 0;
+    this.n++; this.nPrims += n;
+  }
+}
+
+// Développe la grammaire. seuil : taille minimale (en unités du dessin) d'un appel de règle, en dessous de laquelle on ne le
+// développe pas (CFDG : 0,3 pixel). Renvoie { tours (Float32Array), nTours, nPrims, boite, zmin, zmax, coupe }.
+export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, tours = analyse(gram) } = {}) {
+  const sortie = new Sortie();
+  const pile = [{ regle: gram.depart, M: IDENTITE, c: NOIR, z: 0, g: graine >>> 0 }];
+  let coupe = false;
+  const logSeuil = Math.log(seuil);
+
+  while (pile.length) {
+    const nd = pile.pop();
+    const tour = tours[nd.regle];
+    if (tour) { // la tour entière en un enregistrement
+      const t0 = taille(nd.M);
+      let n = Math.floor((logSeuil - Math.log(t0)) / Math.log(tour.s)) + 1;
+      n = Math.max(1, Math.min(n, ETAGES_MAX));
+      sortie.ajoute(nd.M, tour.P, tour.s, tour.theta, nd.z + tour.zP, tour.dz, nd.c,
+        tour.dh, tour.dsat, tour.db, tour.da, n, tour.forme);
+      if (sortie.nPrims > maxPrims) { coupe = true; break; }
+      continue;
+    }
+    const versions = gram.regles[nd.regle];
+    if (!versions) throw new Error(`règle inconnue : ${nd.regle}`);
+    const tire = tireur(nd.g);
+    let v = versions[0];
+    if (versions.length > 1) {
+      const total = versions.reduce((s, x) => s + (x.poids ?? 1), 0);
+      let u = tire() * total;
+      for (v of versions) { u -= v.poids ?? 1; if (u < 0) break; }
+    }
+    const vars = {};
+    if (v.vars) for (const k in v.vars) vars[k] = evalue(v.vars[k], tire, vars);
+
+    const enfants = [];
+    let rang = 0;
+    for (const ap of v.appels) {
+      const n = ap.repete ? evalue(ap.repete.n, tire, vars) : 1;
+      let Mr = IDENTITE, zr = 0, cRep = null;
+      if (ap.repete) cRep = ajustement(evalueT(ap.repete.t || {}, tire, vars));
+      let cBase = nd.c;
+      for (let i = 0; i < n; i++) {
+        const aj = ajustement(evalueT(ap.t || {}, tire, vars)); // réévalué à chaque tour de boucle, comme CFDG
+        const M = compose(compose(nd.M, Mr), aj.m);
+        const c = ajusteCouleur(cBase, aj);
+        const z = nd.z + zr + aj.z;
+        const g = combine(nd.g, rang++);
+        if (ap.forme) {
+          sortie.ajoute(M, IDENTITE, 1, 0, z, 0, c, 0, 0, 0, 0, 1, FORMES[ap.forme]);
+        } else if (taille(M) >= seuil) {
+          enfants.push({ regle: ap.regle, M, c, z, g });
+        }
+        if (cRep) { Mr = compose(Mr, cRep.m); cBase = ajusteCouleur(cBase, cRep); zr += cRep.z; }
+      }
+    }
+    for (let i = enfants.length - 1; i >= 0; i--) pile.push(enfants[i]); // ordre de création : en profondeur, dans l'ordre écrit
+  }
+
+  // boîte englobante (étage 0 de chaque tour : les étages suivants sont emboîtés dedans) et étendue des z
+  const b = sortie.buf, boite = [Infinity, Infinity, -Infinity, -Infinity];
+  let zmin = Infinity, zmax = -Infinity;
+  const SOMMETS = {
+    [FORMES.TRIANGLE]: [[0, 1 / Math.sqrt(3)], [-0.5, -0.5 / Math.sqrt(3)], [0.5, -0.5 / Math.sqrt(3)]],
+    [FORMES.SQUARE]: [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
+  };
+  for (let i = 0; i < sortie.n; i++) {
+    const o = i * TAILLE_TOUR;
+    const m = compose(Array.from(b.subarray(o, o + 6)), Array.from(b.subarray(o + 6, o + 12)));
+    const forme = b[o + 25];
+    if (forme === FORMES.CIRCLE) {
+      const rx = 0.5 * Math.hypot(m[0], m[2]), ry = 0.5 * Math.hypot(m[1], m[3]);
+      boite[0] = Math.min(boite[0], m[4] - rx); boite[2] = Math.max(boite[2], m[4] + rx);
+      boite[1] = Math.min(boite[1], m[5] - ry); boite[3] = Math.max(boite[3], m[5] + ry);
+    } else {
+      for (const [x, y] of SOMMETS[forme]) {
+        const X = m[0] * x + m[2] * y + m[4], Y = m[1] * x + m[3] * y + m[5];
+        boite[0] = Math.min(boite[0], X); boite[2] = Math.max(boite[2], X);
+        boite[1] = Math.min(boite[1], Y); boite[3] = Math.max(boite[3], Y);
+      }
+    }
+    const z0 = b[o + 14], z1 = z0 + (b[o + 24] - 1) * b[o + 15];
+    zmin = Math.min(zmin, z0, z1); zmax = Math.max(zmax, z0, z1);
+  }
+  return { tours: sortie.buf.subarray(0, sortie.n * TAILLE_TOUR), nTours: sortie.n, nPrims: sortie.nPrims, boite, zmin, zmax, coupe };
+}
+
+// Développe pour une image de largeur × hauteur pixels : une première passe grossière donne le cadrage (pixels par unité),
+// la seconde applique le seuil de CFDG (0,3 pixel). Renvoie le résultat de developpe() et la vue { cx, cy, ppu }.
+export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims } = {}) {
+  const tours = analyse(gram);
+  const marge = gram.marge || 0;
+  let boite;
+  if (gram.cadre) {
+    boite = gram.cadre;
+  } else {
+    const grossier = developpe(gram, { graine, seuil: 0.02, tours, maxPrims });
+    boite = grossier.boite;
+  }
+  const L = boite[2] - boite[0] + 2 * marge, H = boite[3] - boite[1] + 2 * marge;
+  const ppu = Math.min(largeur / L, hauteur / H);
+  const r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims });
+  return { ...r, vue: { cx: (boite[0] + boite[2]) / 2, cy: (boite[1] + boite[3]) / 2, ppu } };
+}

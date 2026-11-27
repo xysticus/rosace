@@ -1,0 +1,23 @@
+:root {
+  --fond: #f4f2ee; --texte: #222; --discret: #666; --bord: #ccc; --champ: #fff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fond: #151719; --texte: #e6e6e6; --discret: #9a9a9a; --bord: #3a3d40; --champ: #22262a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0 16px 16px; background: var(--fond); color: var(--texte); font: 15px/1.4 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 10px 0; }
+h1 { margin: 0; font-size: 1.3em; }
+h1 small { font-weight: normal; color: var(--discret); font-size: 0.7em; }
+.reglages { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+label { display: inline-flex; gap: 6px; align-items: center; }
+select, input, button { font: inherit; color: inherit; background: var(--champ); border: 1px solid var(--bord); border-radius: 4px; padding: 3px 6px; }
+button { cursor: pointer; }
+main { display: flex; flex-wrap: wrap; gap: 16px; }
+.cadre { margin: 0; flex: 1 1 320px; max-width: min(100%, 86vh); }
+.cadre canvas, .cadre img { display: block; width: 100%; aspect-ratio: 1; height: auto; border: 1px solid var(--bord); }
+figcaption { color: var(--discret); font-size: 0.85em; padding-top: 4px; }
+.mesures { color: var(--discret); font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+.cache { display: none; }
+.cadre img.capture { width: 100%; }

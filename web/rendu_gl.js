@@ -1,0 +1,202 @@
+// Rendu WebGL 2 des tours produites par moteur.js, sans bibliothèque.
+//
+// Les tours sont rangées dans une texture de flottants (7 texels par tour). Chaque instance dessinée est un couple (tour, étage) ;
+// le nuanceur de sommets lit la tour, calcule la matrice M · Tᵏ · P (T : similitude échelle s, rotation θ), la couleur dérivée
+// k fois (forme close des ajustements relatifs de CFDG) et le z.
+//
+// Ordre de dessin : CFDG trie par z, puis par ordre de création. Ici, le tampon de profondeur reçoit le z (plus grand z = devant),
+// avec le test LEQUAL, et les instances sont dessinées dans l'ordre de création : à z égal, la dernière créée l'emporte.
+// C'est exact pour les formes opaques. Dès qu'une forme est transparente, le tampon de profondeur ne convient plus (une forme
+// presque transparente cacherait celles de z inférieur dessinées après elle) : on trie alors toutes les instances.
+
+import { TAILLE_TOUR, FORMES } from './moteur.js';
+
+const LARGEUR_TEX = 2048; // texels par ligne
+const TEXELS_TOUR = TAILLE_TOUR / 4;
+const COTES_CERCLE = 40;
+const PAQUET = 1 << 18; // instances par appel de dessin (évite les très longs appels, mal tolérés sur téléphone)
+
+const VS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D uTours;
+uniform vec4 uVue;      // centre (x, y), échelle vers l'espace de découpe (x, y)
+uniform vec2 uZ;        // zmax, 1 / (zmax - zmin + 1)
+uniform int uForme;
+in uvec2 aInst;         // tour, étage
+out vec4 vCouleur;
+
+vec4 lit(int t, int j) { int i = t * ${TEXELS_TOUR} + j; return texelFetch(uTours, ivec2(i % ${LARGEUR_TEX}, i / ${LARGEUR_TEX}), 0); }
+
+float derive(float v0, float d, float k) {
+  if (k == 0.0 || d == 0.0) return v0;
+  return d > 0.0 ? 1.0 - (1.0 - v0) * pow(1.0 - d, k) : v0 * pow(1.0 + d, k);
+}
+vec3 hsb(float h, float s, float v) {
+  vec3 k = mod(vec3(5.0, 3.0, 1.0) + h / 60.0, 6.0);
+  return v - v * s * clamp(min(k, 4.0 - k), 0.0, 1.0);
+}
+vec2 sommet(int v) {
+  if (uForme == ${FORMES.TRIANGLE}) {
+    float a = radians(90.0 + 120.0 * float(v));
+    return vec2(cos(a), sin(a)) / sqrt(3.0);
+  }
+  if (uForme == ${FORMES.SQUARE}) {
+    int c = v < 3 ? v : v - 2; // 0 1 2, 1 2 3
+    return vec2((c == 1 || c == 3) ? 0.5 : -0.5, c >= 2 ? 0.5 : -0.5);
+  }
+  int tri = v / 3, coin = v - tri * 3;
+  if (coin == 0) return vec2(0.0);
+  float a = 6.28318530718 * float(tri + coin - 1) / float(${COTES_CERCLE});
+  return 0.5 * vec2(cos(a), sin(a));
+}
+
+void main() {
+  int t = int(aInst.x);
+  float k = float(aInst.y);
+  vec4 t0 = lit(t, 0), t1 = lit(t, 1), t2 = lit(t, 2), t3 = lit(t, 3), t4 = lit(t, 4), t5 = lit(t, 5);
+  vec2 p = sommet(gl_VertexID);
+  // P
+  p = vec2(t1.z * p.x + t2.x * p.y + t2.z, t1.w * p.x + t2.y * p.y + t2.w);
+  // Tᵏ
+  float e = pow(t3.x, k), a = t3.y * k;
+  p = e * vec2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y);
+  // M
+  p = vec2(t0.x * p.x + t0.z * p.y + t1.x, t0.y * p.x + t0.w * p.y + t1.y);
+  float z = t3.z + k * t3.w;
+  gl_Position = vec4((p - uVue.xy) * uVue.zw, (uZ.x - z) * uZ.y * 2.0 - 1.0, 1.0);
+  float h = mod(t4.x + k * t5.x, 360.0);
+  vCouleur = vec4(hsb(h, derive(t4.y, t5.y, k), derive(t4.z, t5.z, k)), derive(t4.w, t5.w, k));
+}`;
+
+const FS = `#version 300 es
+precision highp float;
+in vec4 vCouleur;
+out vec4 couleur;
+void main() { couleur = vCouleur; }`;
+
+function compile(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+export class RenduGL {
+  constructor(canvas) {
+    const gl = canvas.getContext('webgl2', { antialias: true, depth: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+    if (!gl) throw new Error('WebGL 2 indisponible');
+    this.gl = gl; this.canvas = canvas;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FS));
+    gl.bindAttribLocation(prog, 0, 'aInst');
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    this.prog = prog;
+    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    this.tex = gl.createTexture();
+    this.vao = gl.createVertexArray();
+  }
+
+  // r : résultat de developpePourImage ; fond : { r, g, b } dans [0, 1].
+  dessine(r, fond) {
+    const gl = this.gl, W = this.canvas.width, H = this.canvas.height;
+    const t0 = performance.now();
+
+    // texture des tours
+    const lignes = Math.max(1, Math.ceil((r.nTours * TEXELS_TOUR) / LARGEUR_TEX));
+    const donnees = new Float32Array(lignes * LARGEUR_TEX * 4);
+    donnees.set(r.tours);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LARGEUR_TEX, lignes, 0, gl.RGBA, gl.FLOAT, donnees);
+
+    // Instances (tour, étage) : les formes invisibles (alpha nul) sont omises. Deux modes :
+    // - opaque : une plage par forme, dans l'ordre de création ; le tampon de profondeur fait le tri par z ;
+    // - transparent : tri explicite par (z, ordre de création), dessin dans cet ordre, sans tampon de profondeur, en plages
+    //   successives de même forme (le nuanceur dépend de la forme).
+    const T = r.tours, visible = o => !(T[o + 19] <= 0 && T[o + 23] <= 0);
+    let total = 0, transparent = false;
+    for (let t = 0; t < r.nTours; t++) {
+      const o = t * TAILLE_TOUR;
+      if (!visible(o)) continue;
+      total += T[o + 24];
+      if (T[o + 19] < 1 || T[o + 23] !== 0) transparent = true;
+    }
+    const inst = new Uint32Array(2 * total), plages = [];
+    if (!transparent) {
+      let p = 0;
+      for (const f of [FORMES.SQUARE, FORMES.TRIANGLE, FORMES.CIRCLE]) {
+        const debut = p / 2;
+        for (let t = 0; t < r.nTours; t++) {
+          const o = t * TAILLE_TOUR;
+          if (!visible(o) || T[o + 25] !== f) continue;
+          for (let k = 0, n = T[o + 24]; k < n; k++) { inst[p++] = t; inst[p++] = k; }
+        }
+        if (p / 2 > debut) plages.push({ forme: f, debut, n: p / 2 - debut });
+      }
+    } else {
+      // clé = z quantifié (1/16) puis rang de création, rangée dans un flottant 64 bits : tri natif, rapide
+      const K = 2 ** Math.ceil(Math.log2(total + 1));
+      const zq0 = Math.round(r.zmin * 16);
+      const cles = new Float64Array(total), tourDe = new Uint32Array(total), etageDe = new Uint32Array(total);
+      let i = 0;
+      for (let t = 0; t < r.nTours; t++) {
+        const o = t * TAILLE_TOUR;
+        if (!visible(o)) continue;
+        const z0 = T[o + 14], dz = T[o + 15];
+        for (let k = 0, n = T[o + 24]; k < n; k++, i++) {
+          cles[i] = (Math.round((z0 + k * dz) * 16) - zq0) * K + i;
+          tourDe[i] = t; etageDe[i] = k;
+        }
+      }
+      cles.sort();
+      let formeCourante = -1;
+      for (let j = 0; j < total; j++) {
+        const rang = cles[j] % K, t = tourDe[rang], f = T[t * TAILLE_TOUR + 25];
+        inst[2 * j] = t; inst[2 * j + 1] = etageDe[rang];
+        if (f !== formeCourante) { plages.push({ forme: f, debut: j, n: 0 }); formeCourante = f; }
+        plages[plages.length - 1].n++;
+      }
+    }
+    const t1 = performance.now();
+
+    gl.viewport(0, 0, W, H);
+    gl.clearColor(fond.r, fond.g, fond.b, 1);
+    gl.clearDepth(1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (transparent) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); }
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(this.prog);
+    gl.uniform1i(this.u.uTours, 0);
+    const { cx, cy, ppu } = r.vue;
+    gl.uniform4f(this.u.uVue, cx, cy, (2 * ppu) / W, (2 * ppu) / H);
+    gl.uniform2f(this.u.uZ, r.zmax, 1 / (r.zmax - r.zmin + 1));
+    gl.bindVertexArray(this.vao);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribDivisor(0, 1);
+    if (!this.buffer) this.buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
+    const sommets = { [FORMES.TRIANGLE]: 3, [FORMES.SQUARE]: 6, [FORMES.CIRCLE]: 3 * COTES_CERCLE };
+    for (const { forme, debut, n } of plages) {
+      gl.uniform1i(this.u.uForme, forme);
+      for (let d = 0; d < n; d += PAQUET) {
+        gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 0, (debut + d) * 8);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, sommets[forme], Math.min(PAQUET, n - d));
+      }
+    }
+    // attend la fin du dessin pour le chronométrer
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    const t2 = performance.now();
+    return { instances: total, transparent, plages: plages.length, msPrepa: t1 - t0, msGPU: t2 - t1 };
+  }
+}
+
+export function hsbVersRgb({ h, sat, b }) {
+  const f = n => { const k = (n + h / 60) % 6; return b - b * sat * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return { r: f(5), g: f(3), b: f(1) };
+}
