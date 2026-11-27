@@ -165,3 +165,6 @@ svg.liens { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overfl
 .noeud .deplier:hover { color: var(--accent); }
 .ligne-noeud .cle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .valeur-noeud { flex: none; }
+.cadre-apercu { margin: 0 0 10px; }
+.cadre-apercu canvas.apercu { display: block; width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto; border: 1px solid var(--bord); border-radius: 6px; }
+.cadre-apercu .aide { text-align: center; margin: 4px 0 0; }

@@ -4,7 +4,9 @@
 //
 // Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
 
-import { BOITES, OPERATIONS, range } from './graphe.js';
+import { BOITES, OPERATIONS, range, compileGraphe } from './graphe.js';
+import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
+import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
 import { lisValeur } from './valeurs.js';
 import { NOMS_FORMES } from './modele.js';
@@ -97,7 +99,7 @@ export class EditeurNoeuds {
     };
     if (differe) this.attenteHistorique = setTimeout(enregistre, 600); else enregistre();
     this.change();
-    if (!differe) this.dessine(); else this.majValeursEnLigne();
+    if (!differe) this.dessine(); else { this.majValeursEnLigne(); this.majApercu(); }
   }
   annule() {
     if (this.historique.length < 2) return;
@@ -484,12 +486,70 @@ export class EditeurNoeuds {
           'choisie ; Ctrl+Z pour annuler. Dans une boîte, une valeur s\'écrit 15, « 15 ; 30 » ou « 0 à 30 ».')));
       return;
     }
+    const avecApercu = BOITES[n.type].sortie === 'motif' || n.type === 'medaillon';
+    this.toileApercu = avecApercu ? el('canvas', { class: 'apercu', title: 'ce que dessine cette boîte, seule, en un médaillon' }) : null;
+    this.texteApercu = el('div', { class: 'aide' });
     this.panneau.replaceChildren(el('div', { class: 'panneau ouvert-noeuds' },
+      avecApercu ? el('figure', { class: 'cadre-apercu' }, this.toileApercu, this.texteApercu) : null,
       el('div', { class: 'entete' }, el('strong', {}, BOITES[n.type].titre), el('span', { class: 'proba' }, id),
         id !== this.G.sortie ? el('button', { type: 'button', class: 'discret', onclick: () => this.supprime(id) }, 'supprimer') : null,
         n.type === 'groupe' ? el('button', { type: 'button', class: 'discret', onclick: () => this.entreDans(id) }, 'entrer dans le groupe') : null),
       // dans un bloc : posés directement dans le panneau, les champs (largeur 100 %) recevraient aussi sa marge et dépasseraient
       el('div', {}, ...this.champsBoite(id, n))));
+    if (avecApercu) this.majApercu(true);
+  }
+
+  // --- aperçu de la boîte choisie ------------------------------------------------------------------------------------------
+
+  // Le graphe de l'aperçu : la boîte choisie et ce qui l'alimente (plus la récursion d'une Suite), posée seule dans un médaillon
+  // aux couleurs du médaillon principal, sur le fond du tableau.
+  grapheApercu(id) {
+    const G = this.G, P = this.modele.graphe;
+    const garde = this.enAmont(id);
+    garde.add(id);
+    for (const k of [...garde]) {
+      const n = G.noeuds[k];
+      if (n.type === 'suite' && G.noeuds[n.reglages.recursion]) { garde.add(n.reglages.recursion); this.enAmont(n.reglages.recursion, garde); }
+    }
+    const medPrincipal = Object.values(P.noeuds).find(n => n.type === 'medaillon')?.reglages;
+    const fond = P.noeuds[P.sortie]?.reglages.fond ?? { h: 0, sat: 0, b: 0 };
+    const noeuds = Object.fromEntries([...garde].map(k => [k, G.noeuds[k]]));
+    const liens = G.liens.filter(l => garde.has(l.de) && garde.has(l.vers));
+    let entree = id;
+    if (G.noeuds[id].type === 'medaillon') { // le médaillon lui-même : son motif, avec ses propres réglages
+      noeuds['apercu:med'] = { type: 'medaillon', x: 0, y: 0, reglages: { ...G.noeuds[id].reglages } };
+      entree = liens.find(l => l.vers === id)?.de;
+      if (!entree) throw new Error('le médaillon n\'a pas de motif');
+    } else {
+      const c = medPrincipal?.palette?.[0] ?? medPrincipal?.couleur ?? { h: 0, sat: 0, b: 0.8, a: 1 };
+      noeuds['apercu:med'] = { type: 'medaillon', x: 0, y: 0, reglages: { rotation: 0, echelle: 1, couleur: { ...c }, palette: [] } };
+    }
+    noeuds['apercu:sortie'] = { type: 'grille', x: 0, y: 0, reglages: { lignes: 1, colonnes: 1, pas: 1, marge: 0.1, format: 1, fond } };
+    liens.push({ de: entree, vers: 'apercu:med', entree: 'motif', rang: 0 }, { de: 'apercu:med', vers: 'apercu:sortie', entree: 'medaillon', rang: 0 });
+    return { noeuds, liens, sortie: 'apercu:sortie' };
+  }
+
+  majApercu(tout = false) {
+    if (!this.toileApercu || !this.selection) return;
+    clearTimeout(this.attenteApercu);
+    const dessine = () => {
+      const toile = this.toileApercu;
+      if (!toile?.isConnected) return;
+      try {
+        if (!this.renduApercu) { this.horsEcran = document.createElement('canvas'); this.renduApercu = new RenduGL(this.horsEcran); }
+        const cote = Math.round(Math.min(toile.clientWidth || 300, 400) * Math.min(devicePixelRatio || 1, 2));
+        this.horsEcran.width = this.horsEcran.height = toile.width = toile.height = cote;
+        const gram = compileGraphe(this.grapheApercu(this.selection), this.modele.graine ?? '');
+        const r = developpePourImage(gram, { graine: graineDeTexte(this.modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 3e6 });
+        this.renduApercu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
+        toile.getContext('2d').drawImage(this.horsEcran, 0, 0);
+        this.texteApercu.textContent = `aperçu : ${r.nTours.toLocaleString('fr')} tours${r.coupe ? ' (plafond atteint)' : ''}`;
+      } catch (e) {
+        toile.getContext('2d').clearRect(0, 0, toile.width, toile.height);
+        this.texteApercu.textContent = `aperçu impossible : ${e.message}`;
+      }
+    };
+    if (tout || location.search.includes('capture')) dessine(); else this.attenteApercu = setTimeout(dessine, 250);
   }
 
   // Les réglages d'une boîte, avec les champs des panneaux (curseur et valeur).

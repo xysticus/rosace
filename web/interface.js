@@ -379,3 +379,7 @@ remplisListe();
 await litAdresse(); // attendre ici retarde l'événement load : utile aux captures d'écran (?capture)
 if (location.search.includes('galerie')) await galerie.ouvre(); // ?galerie : ouverte dès le chargement
 if (location.search.includes('ennoeuds')) $('enNoeuds').click(); // ?ennoeuds : convertir dès le chargement (essais)
+{ // ?choisir=n3 : choisir une boîte du graphe dès le chargement (essais)
+  const choix = new URLSearchParams(location.search).get('choisir');
+  if (choix && modele.graphe) editeurNoeuds.selectionne(choix);
+}

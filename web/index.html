@@ -59,7 +59,7 @@
 <script>
   // une erreur inattendue s'affiche sous l'image (utile sur téléphone, sans console)
   const signale = texte => { const m = document.getElementById('message'); if (m) { m.textContent = `Erreur : ${texte}`; m.className = 'message erreur'; } };
-  addEventListener('error', e => signale(e.message));
+  addEventListener('error', e => signale(`${e.message}${e.filename ? ` (${e.filename.split('/').pop()}:${e.lineno}:${e.colno})` : ''}`));
   addEventListener('unhandledrejection', e => signale(e.reason?.message ?? e.reason));
 </script>
 <script type="module" src="interface.js"></script>

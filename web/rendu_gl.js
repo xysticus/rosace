@@ -15,7 +15,7 @@ const LARGEUR_TEX = 2048; // texels par ligne
 const TEXELS_TOUR = TAILLE_TOUR / 4;
 const COTES_CERCLE = 40;
 const SEGMENTS_ANNEAU = 72;
-const MAX_GABARIT = 96; // sommets (triangles) d'un gabarit de forme
+const MAX_GABARIT = 128; // sommets (triangles) d'un gabarit de forme ; WebGL 2 garantit au moins 256 vecteurs uniformes
 
 // Gabarits des formes 3 à 7, dans le carré unité, en éventail de triangles depuis l'origine (formes étoilées par rapport à elle).
 function eventail(contour) {
@@ -25,8 +25,13 @@ function eventail(contour) {
 }
 export const GABARITS = (() => {
   const petale = [], goutte = [];
-  const N = 15, Rc = 0.625; // pétale : deux arcs de cercle (vesica de largeur moitié de sa longueur), étiré au carré unité
-  for (let i = 0; i <= N; i++) { const x = -0.5 + i / N; petale.push([x, 2 * (Math.sqrt(Rc * Rc - x * x) - (Rc - 0.25))]); }
+  // pétale : deux arcs de cercle (vesica de largeur moitié de sa longueur), étiré au carré unité ; échantillonné à pas réguliers
+  // le long de l'arc (en angle) : à pas réguliers en x, les segments près des pointes étaient longs et se voyaient en biais
+  const N = 20, Rc = 0.625, c0 = Rc - 0.25, a0 = Math.asin(0.5 / Rc);
+  for (let i = 0; i <= N; i++) {
+    const a = -a0 + (2 * a0 * i) / N;
+    petale.push([Rc * Math.sin(a), Math.max(0, 2 * (Rc * Math.cos(a) - c0))]);
+  }
   for (let i = N - 1; i > 0; i--) { const [x, y] = petale[i]; petale.push([x, -y]); }
   for (let i = 0; i < 2 * N; i++) { // goutte : x = -cos t, y = sin t · sin(t/2), pointe vers -x
     const t = (2 * Math.PI * i) / (2 * N);

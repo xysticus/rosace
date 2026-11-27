@@ -218,6 +218,7 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   en.selectionne(idTr);
   const debordent = [...panneau.querySelectorAll('.champ')].filter(c => c.getBoundingClientRect().right > panneau.getBoundingClientRect().right + 0.5);
   verifie('graphe : les champs du panneau restent dans la colonne', panneau.querySelectorAll('.champ').length > 5 && !debordent.length);
+  verifie('graphe : aperçu de la boîte choisie', panneau.querySelector('canvas.apercu') && /aperçu : \d+ tours/.test(panneau.querySelector('.cadre-apercu .aide').textContent));
   en.selectionne(idForme); en.supprime(idForme);
   verifie('graphe : supprimer une boîte et ses liens', !mod.graphe.noeuds[idForme] && !mod.graphe.liens.some(l => l.de === idForme));
   let rg;
