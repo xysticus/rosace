@@ -8,6 +8,7 @@ import { OEUVRES, EXEMPLES, compile, copie } from './modele.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
 import { encode, decode } from './partage.js';
+import { Galerie } from './galerie.js';
 
 const $ = id => document.getElementById(id);
 const toile = $('toile');
@@ -83,6 +84,7 @@ function charge(m, src, graine) {
   if (!image) $('voirOriginal').checked = false;
   $('original').classList.toggle('cache', !$('voirOriginal').checked);
   editeur.affiche(modele);
+  galerie.invalide();
   majListe();
   dessine(); // tout de suite : un tableau qu'on ouvre doit apparaître sans attendre
   planifie(true);
@@ -174,7 +176,14 @@ async function litAdresse() {
 
 // --- éditeur ------------------------------------------------------------------------------------------------------------
 
-const editeur = new Editeur($('editeur'), () => { majListe(); planifie(); });
+const editeur = new Editeur($('editeur'), () => { majListe(); planifie(); galerie.invalide(); });
+
+const galerie = new Galerie($('galerie'), {
+  modele: () => modele,
+  choisir: g => { modele.graine = g; $('graine').value = g; majListe(); planifie(); },
+  change: () => { majListe(); planifie(); },
+});
+$('boutonGalerie').addEventListener('click', () => galerie.bascule());
 
 // --- barre --------------------------------------------------------------------------------------------------------------
 
@@ -289,3 +298,4 @@ addEventListener('resize', () => { clearTimeout(attenteTaille); attenteTaille = 
 
 remplisListe();
 await litAdresse(); // attendre ici retarde l'événement load : utile aux captures d'écran (?capture)
+if (location.search.includes('galerie')) await galerie.ouvre(); // ?galerie : ouverte dès le chargement

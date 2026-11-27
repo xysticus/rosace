@@ -88,3 +88,14 @@ button.discret { border-color: transparent; background: none; color: var(--accen
 .poids-formes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .poids-formes .champ.compact > span { display: block; font-size: 0.8em; color: var(--discret); }
 details.plie > summary { cursor: pointer; }
+
+/* galerie */
+.galerie { padding: 10px 16px; border-bottom: 1px solid var(--bord); background: var(--carte); }
+.entete-galerie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+.entete-galerie .aide { margin: 0 auto 0 0; }
+.vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 42vw), 1fr)); gap: 10px; max-height: 60vh; overflow-y: auto; }
+.vignette { margin: 0; }
+.vignette canvas { display: block; width: 100%; height: auto; border: 1px solid var(--bord); border-radius: 4px; cursor: pointer; }
+.vignette canvas:hover { outline: 2px solid var(--accent); }
+.vignette.gardee canvas { border-color: var(--accent); border-width: 2px; }
+.vignette figcaption { display: flex; justify-content: space-between; align-items: center; font: 12px ui-monospace, monospace; color: var(--discret); }

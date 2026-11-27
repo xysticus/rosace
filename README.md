@@ -34,7 +34,8 @@ des médaillons 3D d'un autre projet (pierre, verre et pétales).
 Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
 dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;
 **Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **Plus** exporte une image PNG (2000 ou 4000 px) ou le
-tableau en JSON, et importe un JSON.
+tableau en JSON, et importe un JSON. **Galerie** montre le tableau avec d'autres graines, en vignettes : un clic prend la
+graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
 
 ## Comment c'est fait
 
@@ -64,7 +65,7 @@ L'étude de faisabilité : [etude_faisabilite.md](etude_faisabilite.md).
 ```
 python3 -m http.server 8765 -d web     # puis http://localhost:8765/
 node --test tests/*.test.js            # tests du moteur, du modèle, des liens
-                                       # et http://localhost:8765/essais.html : essais de l'éditeur dans le navigateur
+                                       # et http://localhost:8765/essais.html : essais de l'éditeur et de la galerie
 ```
 
 (Les modules JavaScript ne se chargent pas depuis `file://` : il faut un petit serveur.)

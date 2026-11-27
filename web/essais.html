@@ -2,13 +2,15 @@
 <html lang="fr">
 <head><meta charset="utf-8"><title>Rosace : essais de l'éditeur</title><link rel="stylesheet" href="rosace.css"></head>
 <body>
-<!-- Essais de l'éditeur dans un vrai navigateur (non publiée) : python3 -m http.server -d web, puis /essais.html -->
+<!-- Essais de l'éditeur dans un vrai navigateur (non publiée) : python3 -m http.server -d web, puis /essais.html
+     (/essais.html?capture pour une capture d'écran sans affichage : la galerie y dessine sans rendre la main) -->
 <pre id="resultat">essais en cours…</pre>
 <div id="editeur" class="editeur" hidden></div>
 <script type="module">
 import { Editeur } from './editeur.js';
 import { OEUVRES, compile } from './modele.js';
 import { developpePourImage } from './moteur.js';
+import { Galerie } from './galerie.js';
 
 const lignes = [];
 let echecs = 0;
@@ -105,6 +107,24 @@ try { rr = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 40
 verifie('la rosace éditée se développe', rr && rr.nTours > 0 && !rr.coupe);
 const choixType4 = champ('type').querySelector('select');
 choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
+
+// galerie
+{
+  const div = document.createElement('div'); div.hidden = true; document.body.append(div);
+  let choisie, changements = 0;
+  const mg = structuredClone(OEUVRES['3174']);
+  const gal = new Galerie(div, { modele: () => mg, choisir: g => { choisie = g; }, change: () => changements++ });
+  await gal.ouvre();
+  verifie('galerie : 12 vignettes', div.querySelectorAll('figure').length === 12);
+  div.querySelector('figure canvas').click();
+  verifie('galerie : un clic prend la graine', typeof choisie === 'string' && choisie.length === 6);
+  div.querySelector('figcaption button').click();
+  verifie('galerie : ☆ garde la graine', mg.favoris?.length === 1 && changements === 1);
+  gal.encore();
+  verifie('galerie : encore', div.querySelectorAll('figure').length === 24);
+  verifie('galerie : la graine gardée vient en premier', div.querySelector('figure').classList.contains('gardee'));
+  gal.ferme();
+}
 
 let r;
 try { r = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 400 }); } catch (e) { lignes.push(String(e)); }

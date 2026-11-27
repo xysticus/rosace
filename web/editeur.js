@@ -248,8 +248,7 @@ export class Editeur {
     const choixType = this.choix('type', [['couronnes', 'couronnes et récursion (CFDG)'], ['branches', 'flocon à branches'],
       ['rosace', 'rosace (couches)']], type, 'type');
     choixType.querySelector('select').addEventListener('change', () => { changeType(this.m, type.type); this.structure(); });
-    M.palette ??= [];
-    const palette = M.palette;
+    const palette = M.palette ?? []; // ne pas créer la palette en affichant : le tableau serait vu comme modifié
     return h('div', {},
       choixType,
       M.type === 'rosace' ? this.choix('rosace', Object.keys(this.m.rosaces).map(n => [n, n]), M, 'rosace') : null,
@@ -270,7 +269,7 @@ export class Editeur {
         for (const k of ['h', 'sat', 'b']) if (typeof c[k] !== 'number') c[k] = 0.5;
         if (typeof c.h !== 'number' || c.h === 0.5) c.h = 0;
         c.nom = ''; c.poids ??= 1; delete c.a;
-        palette.push(c);
+        M.palette = [...palette, c];
         this.structure();
       }, { discret: true }));
   }
