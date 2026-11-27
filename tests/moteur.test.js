@@ -142,3 +142,12 @@ test('arcs : la part de l\'anneau dans le disque limite', () => {
   const r = developpe(gram, { graine: 1, seuil: 0.01 });
   assert.ok(Math.abs(r.tours[28] - Math.PI / 3) < 1e-6); // 180° - 120° = 60°
 });
+
+test('rosaces : couche chemin SVG et pétales libres', async () => {
+  const { EXEMPLES } = await import('../web/modele.js');
+  const m = EXEMPLES.libres, g = compile(m);
+  assert.ok(g.chemins.length >= 3, 'un chemin par couche qui en dessine un');
+  const r = developpePourImage(g, { graine: graineDeTexte(m.graine), largeur: 500, hauteur: 500 });
+  assert.ok(r.nTours > 100 && !r.coupe);
+  assert.ok(Array.from({ length: r.nTours }, (_, i) => r.tours[i * TAILLE_TOUR + 25]).some(f => f === 10), 'des formes CHEMIN');
+});

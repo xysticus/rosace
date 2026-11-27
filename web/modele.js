@@ -1,4 +1,5 @@
 import { graineDeTexte } from './moteur.js';
+import { cheminDepuisSVG, prepareChemin } from './chemins.js';
 
 // Le modèle d'un tableau, tel que l'interface l'édite, et sa compilation en grammaire pour moteur.js.
 //
@@ -47,12 +48,12 @@ const peintFond = F => ({ hx: F.h, satx: F.sat, bx: F.b, ax: 1 });
 
 export function compile(m, graine = m.graine ?? '') {
   const T = m.tableau, M = m.medaillon;
-  const regles = { ...disposition(m, graine), medaillon: versionsMedaillon(m) };
+  const regles = { ...disposition(m, graine), medaillon: versionsMedaillon(m) }, chemins = [];
   if (M.type === 'branches') compileBranches(m, regles);
-  else if (M.type === 'rosace') compileRosaces(m, regles);
+  else if (M.type === 'rosace') compileRosaces(m, regles, chemins);
   else compileCouronnes(m, regles);
   for (const [nom, t] of Object.entries(m.tours)) regles[regleTour(nom)] = regleDeTour(t, regleTour(nom));
-  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles };
+  return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles, ...(chemins.length ? { chemins } : {}) };
 }
 
 // La règle d'une tour : sa forme, puis elle-même réduite (raison), un peu plus haut, la couleur dérivée.
@@ -197,6 +198,8 @@ export function reglesFlocon(B, pre, trait, regles) {
 //                (largeurs ; 0 : aucun), centre (d'où partent les rayons du centre), limite (où s'arrêtent ceux du bord) }
 //   centre { rosace, taille, trou }
 //   arcs { distance, rayon, largeur, decalage, opposes, limite } : anneaux décentrés, coupés au cercle `limite`
+//   chemin { svg, mode, epaisseur, jointure, extremite, nombre, rayon, taille, decalage } : un chemin SVG (filet, motif libre)
+//   (une couche de pétales peut aussi avoir la forme 'CHEMIN' et un svg : des pétales libres)
 //   flocon { taille, rotation, branches (comme medaillon.branches, sans trait : le relief dessine les segments) }
 //   anneauxPetales { formes, portee, longueur, raccourcissement, pas, fin, maxAnneaux, torsion, moulinet, densite, maxPetales,
 //                    alterne, deriveAnneau (tirée pour chaque anneau si c'est une valeur au hasard) } : des anneaux de pétales de l'extérieur vers le centre, chacun par-dessus le précédent
@@ -205,17 +208,24 @@ export const FORMES_PETALES = ['PETALE', 'GOUTTE', 'LOSANGE', 'EVENTAIL', 'LANCE
 const Z_COUCHE = 1000;
 const couleurRel = d => (d ? { h: d.h, sat: d.sat, b: d.b, a: d.a } : {});
 
-function compileRosaces(m, regles) {
-  const entree = reglesRosaces({ rosaces: m.rosaces, tours: m.tours, fond: m.tableau.fond, principale: m.medaillon.rosace }, '', regles);
+function compileRosaces(m, regles, chemins) {
+  const entree = reglesRosaces({ rosaces: m.rosaces, tours: m.tours, fond: m.tableau.fond, principale: m.medaillon.rosace, chemins }, '', regles);
   regles.flocon = [{ appels: [{ regle: entree }] }];
 }
 
 // Les règles des rosaces (noms préfixés par `pre`), et des reliefs qu'elles demandent ; renvoie la règle de la rosace principale.
 // Sert au médaillon de type rosace et à la boîte « Rosace » des graphes.
-export function reglesRosaces({ rosaces, tours, fond, principale }, pre, regles) {
+export function reglesRosaces({ rosaces, tours, fond, principale, chemins = [] }, pre, regles) {
   const F = fond, besoins = new Set();
   const regleRosace = nom => `${pre}rosace:${nom}`;
   const relief = (tour, forme) => { besoins.add(`${tour}|${forme}`); return `${pre}relief:${tour}|${forme}`; };
+  // une couche dessinée par un chemin SVG : le chemin est déclaré (gram.chemins), et son relief est une forme CHEMIN
+  const declareChemin = c => {
+    const operations = cheminDepuisSVG(c.svg ?? '');
+    if (!operations.length) throw new Error('chemin vide');
+    return chemins.push(prepareChemin({ operations, mode: c.mode, epaisseur: c.epaisseur, jointure: c.jointure, extremite: c.extremite })) - 1;
+  };
+  const formeChemin = (rang, c) => ({ forme: 'CHEMIN', chemin: rang, q: (c.epaisseur ?? 0.04) / 2 });
   for (const [nom, R] of Object.entries(rosaces)) {
     const vars = { n: R.petales, dn: R.decalagePetales ?? 0, m: R.ordre, dm: R.decalageOrdre ?? 0 };
     const appels = [];
@@ -250,7 +260,9 @@ export function reglesRosaces({ rosaces, tours, fond, principale }, pre, regles)
             { x: fois(0.5, V(p + 'L')), s: [l, w], ...couleur },
           ];
           const alt = c.alterne && (c.alterne.h || c.alterne.sat || c.alterne.b || c.alterne.a);
-          const regle = relief(c.relief, c.forme);
+          // forme « chemin SVG » : des pétales libres
+          const rangCh = c.forme === 'CHEMIN' ? declareChemin(c) : null;
+          const regle = relief(c.relief, rangCh === null ? c.forme : `CHEMIN#${rangCh}|${(c.epaisseur ?? 0.04) / 2}`);
           if (!alt) {
             ajoute({ regle, repete: { n: nb, t: { r: pas(nb) } }, t: geom(0, 0, V(p + 'L'), V(p + 'w'), col) });
           } else {
@@ -261,7 +273,7 @@ export function reglesRosaces({ rosaces, tours, fond, principale }, pre, regles)
           }
           // évidé : le pétale intérieur, peint de la couleur du fond, au-dessus du relief
           const fw = { max: [0.014, fois(V(p + 'e'), V(p + 'w'))] };
-          ajoute({ forme: c.forme, si: si === undefined ? V(p + 'e') : { min: [V(p + 'e'), si] },
+          ajoute({ ...(rangCh === null ? { forme: c.forme } : formeChemin(rangCh, c)), si: si === undefined ? V(p + 'e') : { min: [V(p + 'e'), si] },
             repete: { n: nb, t: { r: pas(nb) } },
             t: geom(Z_COUCHE / 2, 0, moins(V(p + 'L'), fois(2, fw)), moins(V(p + 'w'), fois(2, fw)), peintFond(F)) });
           break;
@@ -317,6 +329,13 @@ export function reglesRosaces({ rosaces, tours, fond, principale }, pre, regles)
           ajoute({ regle: `${preF}flocon`, t: sansZeros({ z, r: V(p + 'rot'), s: V(p + 'r'), ...col }) });
           break;
         }
+        case 'chemin': { // un chemin SVG (filet, motif libre), rempli ou tracé, à un rayon, à une taille, répété autour du centre
+          const rangCh = declareChemin(c), nb = V(p + 'n');
+          vars[p + 'n'] = c.nombre ?? 1; vars[p + 'r'] = c.rayon ?? 0; vars[p + 't'] = c.taille ?? 1; vars[p + 'dec'] = c.decalage ?? 0;
+          ajoute({ regle: relief(c.relief, `CHEMIN#${rangCh}|${(c.epaisseur ?? 0.04) / 2}`), repete: { n: nb, t: { r: pas(nb) } },
+            t: [{ z, r: fois(V(p + 'dec'), pas(nb)) }, sansZeros({ x: V(p + 'r'), s: V(p + 't'), ...col })] });
+          break;
+        }
         case 'anneauxPetales': {
           const nomA = `${pre}anneaux:${nom}:${j}`;
           vars[p + 'P'] = c.portee; vars[p + 'L0'] = fois(V(p + 'P'), c.longueur);
@@ -333,8 +352,11 @@ export function reglesRosaces({ rosaces, tours, fond, principale }, pre, regles)
     regles[regleRosace(nom)] = [{ vars, appels }];
   }
   for (const b of besoins) { // un relief = le style d'une tour (raison, couche, dérive) appliqué à une forme choisie ailleurs
-    const [nom, forme] = b.split('|');
-    if (tours[nom]) regles[`${pre}relief:${b}`] = regleDeTour({ ...tours[nom], taille: 1 }, `${pre}relief:${b}`, forme);
+    const [nom, forme, demi] = b.split('|');
+    if (!tours[nom]) continue;
+    const r = regleDeTour({ ...tours[nom], taille: 1 }, `${pre}relief:${b}`, forme.startsWith('CHEMIN#') ? 'CHEMIN' : forme);
+    if (forme.startsWith('CHEMIN#')) Object.assign(r[0].appels[0], { chemin: Number(forme.slice(7)), q: Number(demi) });
+    regles[`${pre}relief:${b}`] = r;
   }
   return regleRosace(principale);
 }
@@ -438,8 +460,14 @@ const SANS = { h: 0, sat: 0, b: 0, a: 0 };
 export const NOMS_COUCHES = {
   disque: 'disque', anneau: 'anneau', trou: 'trou (couleur du fond)', petales: 'pétales', perles: 'perles',
   satellites: 'satellites (rosaces autour)', centre: 'rosace au centre', arcs: 'arcs', anneauxPetales: 'anneaux de pétales',
-  flocon: 'flocon à branches',
+  flocon: 'flocon à branches', chemin: 'chemin SVG (filet, motif libre)',
 };
+// un filet par défaut : une vague fermée de douze bosses
+const VAGUE = Array.from({ length: 24 }, (_, i) => {
+  const a = (i * Math.PI) / 12, r = i % 2 ? 46 : 50;
+  return `${i ? 'L' : 'M'} ${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+}).join(' ') + ' Z';
+export const PETALE_SVG = 'M 0 0 C 30 -10 60 -40 100 0 C 60 40 30 10 0 0 Z';
 export function nouvelleCouche(type, relief, rosace) {
   const base = { type, presence: 1, relief, couleur: { ...SANS } };
   switch (type) {
@@ -454,6 +482,8 @@ export function nouvelleCouche(type, relief, rosace) {
     case 'centre': return { ...base, rosace, taille: 0.3, trou: true };
     case 'arcs': return { ...base, distance: { hasard: [0.45, 1.45] }, rayon: { hasard: [0.5, 1.2] }, largeur: { hasard: [0.035, 0.06] },
       decalage: { choix: [0, 0.5] }, opposes: false, limite: 0.92 };
+    case 'chemin': return { ...base, svg: VAGUE, mode: 'tracer', epaisseur: 0.03, jointure: 'arrondie', extremite: 'arrondie',
+      nombre: 1, rayon: 0, taille: 1.8, decalage: 0 };
     case 'flocon': {
       const { trait, ...branches } = branchesParDefaut(null);
       return { ...base, taille: 0.8, rotation: { hasard: [0, 60] }, branches };
@@ -693,4 +723,29 @@ export function changeType(m, type) {
 FLOCON.medaillon.branches = branchesParDefaut('trait');
 FLOCON.tours.trait = tourTrait();
 // Les exemples (pas des œuvres d'origine) : le flocon à branches.
-export const EXEMPLES = { flocon: FLOCON, pierre: PIERRE, petales: PETALES, glace: GLACE };
+// Rosaces libres : des pétales dessinés en SVG (évidés), un filet ondulé tracé, des perles, un cœur.
+const LIBRES = {
+  nom: 'Rosaces libres (chemins)', exemple: true, graine: 'libres',
+  tableau: { lignes: 4, colonnes: 4, pas: 2.2, marge: 0.3, fond: { h: 250, sat: 0.4, b: 0.13 }, disposition: 'libre', libre: libre(0.55, 1.5, 14) },
+  medaillon: {
+    type: 'rosace', rosace: 'libre', rotation: { hasard: [0, 360] }, echelle: 1, couleur: { h: 44, sat: 0.7, b: 0.88, a: 1 },
+    palette: GEMMES, couronnesFixes: [], versions: [],
+  },
+  rosaces: {
+    libre: {
+      petales: { choix: [8, 10, 12] }, decalagePetales: 0, ordre: 6, decalageOrdre: 0,
+      couches: [
+        { ...nouvelleCouche('chemin', 'relief'), taille: 1.9, epaisseur: 0.035, couleur: { h: 0, sat: -0.3, b: 0.3, a: 0 } },
+        { ...nouvelleCouche('petales', 'relief'), forme: 'CHEMIN', svg: PETALE_SVG, mode: 'remplir', depart: 0.1, longueur: 0.72, largeur: 1.4,
+          evide: { choix: [0, 0.18] } },
+        { ...nouvelleCouche('petales', 'relief'), forme: 'CHEMIN', svg: PETALE_SVG, mode: 'remplir', depart: 0.08, longueur: 0.4, largeur: 1.2,
+          decalage: 0.5, couleur: { h: 30, sat: 0, b: 0.1, a: 0 } },
+        { ...nouvelleCouche('perles', 'relief'), rayon: 0.88, taille: 0.06, nombre: 24, presence: 0.6 },
+        { ...nouvelleCouche('disque', 'relief'), rayon: 0.1, couleur: { h: -30, sat: 0.1, b: 0.2, a: 0 } },
+      ],
+    },
+  },
+  motifs: {}, tours: { relief: { ...tourRelief(), raison: 0.92, b: 0.04 } },
+};
+
+export const EXEMPLES = { flocon: FLOCON, pierre: PIERRE, petales: PETALES, glace: GLACE, libres: LIBRES };

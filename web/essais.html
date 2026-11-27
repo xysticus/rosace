@@ -114,6 +114,10 @@ const choixCouche = [...racine.querySelectorAll('.boutons select')].find(e => [.
 choixCouche.value = 'flocon'; choixCouche.dispatchEvent(new Event('change'));
 bouton('+ couche')[0].click();
 verifie('+ couche flocon', R.couches.at(-1).type === 'flocon' && R.couches.at(-1).branches.bras === 6 && champ('bras'));
+const choixCouche2 = [...racine.querySelectorAll('.boutons select')].find(e => [...e.options].some(o => o.value === 'chemin')); // panneau reconstruit
+choixCouche2.value = 'chemin'; choixCouche2.dispatchEvent(new Event('change'));
+bouton('+ couche')[0].click();
+verifie('+ couche chemin SVG', R.couches.at(-1).type === 'chemin' && racine.querySelector('textarea.svg-chemin'));
 bouton('+ couleur')[0].click(); bouton('+ couleur')[0].click();
 verifie('palette : deux couleurs', m.medaillon.palette.length === 2);
 const choixDisp = champ('disposition').querySelector('select');

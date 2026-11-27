@@ -4,7 +4,7 @@
 
 import { lisValeur, ecrisValeur } from './valeurs.js';
 import { FORMES, NOMS_FORMES, placementsSommets, nouvelleTour, nouvelleSuite, couronne, utilisations, changeType,
-  FORMES_PETALES, NOMS_COUCHES, nouvelleCouche } from './modele.js';
+  FORMES_PETALES, NOMS_COUCHES, nouvelleCouche, PETALE_SVG } from './modele.js';
 import { hsbVersRgb } from './rendu_gl.js';
 
 function h(tag, attrs = {}, ...enfants) {
@@ -354,7 +354,8 @@ export class Editeur {
       anneau: () => [r('rayon', 'rayon'), r('largeur', 'largeur', { max: 0.5 })],
       trou: () => [r('rayon', 'rayon')],
       petales: () => [
-        this.choix('forme', FORMES_PETALES.map(f => [f, NOMS_FORMES[f]]), c, 'forme'),
+        this.choix('forme', [...FORMES_PETALES.map(f => [f, NOMS_FORMES[f]]), ['CHEMIN', 'chemin SVG (pétale libre)']], c, 'forme', { structure: true }),
+        ...(c.forme === 'CHEMIN' ? this.champsChemin(c, PETALE_SVG) : []),
         r('nombre', 'nombre', { max: 48, pas: 1, vide: 'celui de la rosace' }),
         r('départ (rayon)', 'depart'), r('longueur', 'longueur'),
         r('largeur', 'largeur', { max: 2, titre: '1 : les pétales se touchent (ou 0,62 × leur longueur au plus)' }),
@@ -373,6 +374,8 @@ export class Editeur {
       centre: () => [this.choix('rosace', rosaces, c, 'rosace'), r('taille', 'taille'), this.caseACocher('trou dessous', c, 'trou')],
       arcs: () => [r('distance', 'distance', { max: 2 }), r('rayon', 'rayon', { max: 2 }), r('largeur', 'largeur', { max: 0.2 }),
         r('décalage', 'decalage'), this.caseACocher('arcs opposés aussi', c, 'opposes'), r('coupés au rayon', 'limite')],
+      chemin: () => [...this.champsChemin(c), r('nombre', 'nombre', { max: 48, pas: 1, titre: 'copies autour du centre' }),
+        r('rayon', 'rayon', { titre: 'distance au centre' }), r('taille', 'taille', { max: 3 }), r('décalage', 'decalage')],
       flocon: () => [r('taille', 'taille', { titre: 'rayon du flocon' }), r('rotation (°)', 'rotation', { min: 0, max: 60, pas: 0.5 }),
         ...this.champsBranches(c.branches)],
       anneauxPetales: () => [
@@ -398,6 +401,23 @@ export class Editeur {
       c.type === 'trou' ? null : this.choix('relief', tours, c, 'relief'),
       ...champs[c.type](),
       c.type === 'trou' ? null : this.derive(c.couleur, 'dérive de couleur de la couche', true));
+  }
+
+  // Un chemin SVG (attribut d) et son dessin : remplir ou tracer, épaisseur, jointures, extrémités.
+  champsChemin(c, defaut) {
+    if (c.svg === undefined && defaut) c.svg = defaut;
+    const zone = h('textarea', { class: 'svg-chemin', rows: 3, spellcheck: 'false' });
+    zone.value = c.svg ?? '';
+    zone.addEventListener('change', () => { c.svg = zone.value.trim(); this.change(); });
+    return [
+      h('div', { class: 'sous-titre' }, 'chemin SVG (attribut d, recadré dans le carré unité)'), zone,
+      this.choix('mode', [['remplir', 'remplir'], ['tracer', 'tracer (trait)']], c, 'mode', { structure: true }),
+      ...(c.mode === 'tracer' ? [
+        this.champ('épaisseur', c, 'epaisseur', { min: 0.002, max: 0.3, pas: 0.001, borne: [0.0001, 2] }),
+        this.choix('jointures', [['arrondie', 'arrondies'], ['onglet', 'en onglet'], ['biseau', 'en biseau']], c, 'jointure'),
+        this.choix('extrémités', [['arrondie', 'arrondies'], ['plate', 'plates'], ['carree', 'carrées']], c, 'extremite'),
+      ] : []),
+    ];
   }
 
   // Les formes des anneaux de pétales, tirées au sort pour chaque anneau : un poids par forme.

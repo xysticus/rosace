@@ -29,6 +29,11 @@ boîtes, à la manière des Geometry Nodes de Blender (exemples « Fleur (nœuds
 ordinateur, le graphe s'édite à gauche de l'image ; sur téléphone, on règle seulement ses boîtes. « Ouvrir en nœuds » (menu
 Plus) traduit n'importe quel tableau en graphe, avec la même image.
 
+**Chemins** (formes libres, comme les `path` de CFDG) : on colle l'attribut `d` d'un chemin SVG (dessiné dans Inkscape, par
+exemple), rempli ou tracé (épaisseur, jointures, extrémités), avec son relief ; dans le graphe (boîte Chemin) et dans les
+rosaces (couche « chemin SVG » pour les filets et motifs libres, pétales libres). Exemples « Chemins (nœuds) » et « Rosaces
+libres (chemins) ».
+
 Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
 (disques, anneaux, pétales pleins ou évidés de cinq formes, perles, satellites qui sont eux-mêmes des rosaces, reliés par des
 rayons, rosace au centre, arcs traversants coupés au cerclage, anneaux de pétales tordus d'un anneau au suivant). Chaque couche

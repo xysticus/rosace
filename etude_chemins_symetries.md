@@ -141,6 +141,20 @@ dessinée une fois par copie, avec la matrice de la copie). Le coût devient cel
 
 Les deux chantiers sont indépendants ; l'optimisation de l'étape 6 profite aux deux (des chemins répétés en symétrie).
 
+### 3 bis. Chemins : étapes 1 à 3 faites (2026-11-28)
+
+- `web/chemins.js` : géométrie pure (aplatir les Bézier et les arcs, remplir par la méthode des oreilles avec les trous,
+  tracer avec jointures et extrémités, sommets en ligne médiane + décalage), import d'un attribut `d` SVG ; testée (aires,
+  courbes, coins, sens des arcs).
+- Rendu : forme CHEMIN, découpage à un quart de pixel de la plus grande taille (cache), sommets dans une texture ; relief :
+  un remplissage se resserre vers son centre de gravité, un trait s'amincit vers sa ligne médiane.
+- Boîte **Chemin** dans le graphe (SVG collé, remplir ou tracer, épaisseur, jointures, extrémités, relief comme une tour) ;
+  exemple « Chemins (nœuds) ».
+- Rosaces : couche **chemin SVG** (filet, motif libre, répété autour du centre) et **pétales libres** (forme « chemin SVG »,
+  évidés possibles) ; exemple « Rosaces libres (chemins) ».
+
+Reste : l'édition des points à la souris (étape 4, plus tard), puis les symétries (étapes 5 à 8).
+
 ## 4. Risques
 
 - **Découpage des chemins** : les chemins qui se recoupent (règle non nulle) ne seront pas exacts en première version.

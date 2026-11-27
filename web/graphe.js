@@ -351,7 +351,7 @@ function regleDe(G, id, ctx) {
       break;
     }
     case 'rosace': // boîte fournie : les rosaces du médaillon de type rosace, derrière une règle (comme dans modele.js)
-      ctx.regles[nom] = [{ appels: [{ regle: reglesRosaces({ rosaces: R.rosaces, tours: R.tours, fond: ctx.fond, principale: R.rosace }, `${nom}:`, ctx.regles) }] }];
+      ctx.regles[nom] = [{ appels: [{ regle: reglesRosaces({ rosaces: R.rosaces, tours: R.tours, fond: ctx.fond, principale: R.rosace, chemins: ctx.chemins }, `${nom}:`, ctx.regles) }] }];
       break;
     case 'flocon': {
       const trait = `${nom}:trait`;
