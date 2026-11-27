@@ -359,6 +359,8 @@ export class Editeur {
       centre: () => [this.choix('rosace', rosaces, c, 'rosace'), r('taille', 'taille'), this.caseACocher('trou dessous', c, 'trou')],
       arcs: () => [r('distance', 'distance', { max: 2 }), r('rayon', 'rayon', { max: 2 }), r('largeur', 'largeur', { max: 0.2 }),
         r('décalage', 'decalage'), this.caseACocher('arcs opposés aussi', c, 'opposes'), r('coupés au rayon', 'limite')],
+      flocon: () => [r('taille', 'taille', { titre: 'rayon du flocon' }), r('rotation (°)', 'rotation', { min: 0, max: 60, pas: 0.5 }),
+        ...this.champsBranches(c.branches)],
       anneauxPetales: () => [
         this.poidsFormes(c),
         r('portée', 'portee', { max: 1.6 }), r('longueur', 'longueur', { max: 0.6, titre: 'du premier anneau, en fraction de la portée' }),
@@ -433,10 +435,15 @@ export class Editeur {
 
   panneauBranches() {
     const B = this.m.medaillon.branches;
-    return h('div', {},
-      this.choix('trait', this.optionsTours(), B, 'trait', { structure: true }),
+    return h('div', {}, this.choix('trait', this.optionsTours(), B, 'trait', { structure: true }), ...this.champsBranches(B));
+  }
+
+  // Les réglages d'un flocon à branches (médaillon de type branches, ou couche « flocon » d'une rosace).
+  champsBranches(B) {
+    return [
       this.champ('bras', B, 'bras', { min: 2, max: 12, entier: true, borne: [1, 36] }),
-      this.champ('largeur des bras', B, 'largeur', { min: 0.005, max: 0.3, pas: 0.005, borne: [0.001, 2] }),
+      this.champ('largeur des bras', B, 'largeur', { min: 0.005, max: 0.3, pas: 0.005, borne: [0.001, 2], aleatoire: true,
+        titre: 'tirée une fois par flocon si c\'est une valeur au hasard' }),
       this.champ('cœur : longueur', B, 'coeur', { min: 0, max: 1, pas: 0.01, borne: [0, 4], titre: '0 : pas de cœur' }),
       this.champ('cœur : largeur', B, 'coeurLargeur', { min: 0, max: 0.6, pas: 0.01, borne: [0, 4] }),
       this.champ('niveaux', B, 'profondeur', { min: 0, max: 4, entier: true, borne: [0, 4],
@@ -451,7 +458,7 @@ export class Editeur {
       this.champ('angle (°)', B, 'angle', { min: 0, max: 180, pas: 0.5, aleatoire: true }),
       this.champ('finesse', B, 'finesse', { min: 0.2, max: 1.5, pas: 0.01, borne: [0.01, 4],
         titre: 'largeur d\'un niveau par rapport au précédent' }),
-      this.derive(B.derive, 'dérive de couleur à chaque niveau de ramification'));
+      this.derive(B.derive, 'dérive de couleur à chaque niveau de ramification', true)];
   }
 
   panneauFixes() {

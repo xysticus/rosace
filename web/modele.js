@@ -158,25 +158,30 @@ function comptes(v) {
 // son miroir, de même graine) à la fraction p de sa longueur, avec la longueur longueur × (1 - p) × L.
 function compileBranches(m, regles) {
   const B = m.medaillon.branches;
-  const trait = regleTour(B.trait);
-  regles.flocon = [{ appels: [
+  reglesFlocon(B, '', regleTour(B.trait), regles);
+}
+
+// Les règles d'un flocon (`${pre}flocon`, `${pre}branche0`…), chaque segment dessiné par la règle `trait`.
+function reglesFlocon(B, pre, trait, regles) {
+  // la largeur des bras peut être tirée au sort : une fois par flocon, puis transmise aux branches (W)
+  regles[`${pre}flocon`] = [{ vars: { W: B.largeur }, appels: [
     ...(B.coeur > 0 ? [{ regle: trait, repete: { n: 3, t: { r: 60 } }, t: { r: 30, s: [B.coeur, B.coeurLargeur] } }] : []),
-    { regle: 'branche0', repete: { n: B.bras, t: { r: 360 / B.bras }, memeGraine: true }, params: { L: 1 } },
+    { regle: `${pre}branche0`, repete: { n: B.bras, t: { r: 360 / B.bras }, memeGraine: true }, params: { L: 1, W: V('W') } },
   ] }];
   const L = { var: 'L' };
   for (let d = 0; d <= B.profondeur; d++) {
-    const segment = { regle: trait, t: { x: { fois: [L, 0.5] }, s: [L, B.largeur * B.finesse ** d] } };
-    if (d === B.profondeur) { regles[`branche${d}`] = [{ appels: [segment] }]; continue; }
-    regles[`branche${d}`] = comptes(B.nombre).map(n => {
+    const segment = { regle: trait, t: { x: { fois: [L, 0.5] }, s: [L, fois(V('W'), B.finesse ** d)] } };
+    if (d === B.profondeur) { regles[`${pre}branche${d}`] = [{ appels: [segment] }]; continue; }
+    regles[`${pre}branche${d}`] = comptes(B.nombre).map(n => {
       const vars = {}, appels = [segment];
       for (let j = 0; j < n; j++) {
         vars[`p${j}`] = B.position;
         vars[`l${j}`] = { fois: [B.longueur, { plus: [1, { fois: [-1, { var: `p${j}` }] }] }] };
         vars[`a${j}`] = B.angle;
         appels.push({
-          regle: `branche${d + 1}`, repete: { n: 2, t: { f: 0 }, memeGraine: true },
+          regle: `${pre}branche${d + 1}`, repete: { n: 2, t: { f: 0 }, memeGraine: true },
           t: sansZeros({ x: { fois: [{ var: `p${j}` }, L] }, r: { var: `a${j}` }, h: B.derive.h, sat: B.derive.sat, b: B.derive.b, a: B.derive.a }),
-          params: { L: { fois: [{ var: `l${j}` }, L] } },
+          params: { L: { fois: [{ var: `l${j}` }, L] }, W: V('W') },
         });
       }
       return { poids: 1, vars, appels };
@@ -199,6 +204,7 @@ function compileBranches(m, regles) {
 //                (largeurs ; 0 : aucun), centre (d'où partent les rayons du centre), limite (où s'arrêtent ceux du bord) }
 //   centre { rosace, taille, trou }
 //   arcs { distance, rayon, largeur, decalage, opposes, limite } : anneaux décentrés, coupés au cercle `limite`
+//   flocon { taille, rotation, branches (comme medaillon.branches, sans trait : le relief dessine les segments) }
 //   anneauxPetales { formes, portee, longueur, raccourcissement, pas, fin, maxAnneaux, torsion, moulinet, densite, maxPetales,
 //                    alterne, deriveAnneau (tirée pour chaque anneau si c'est une valeur au hasard) } : des anneaux de pétales de l'extérieur vers le centre, chacun par-dessus le précédent
 
@@ -304,6 +310,13 @@ function compileRosaces(m, regles, besoins) {
           if (c.opposes) ajoute(arc(180));
           break;
         }
+        case 'flocon': {
+          const pre = `flocon:${nom}:${j}:`;
+          vars[p + 'r'] = c.taille; vars[p + 'rot'] = c.rotation ?? 0;
+          reglesFlocon(c.branches, pre, relief(c.relief, 'SQUARE'), regles);
+          ajoute({ regle: `${pre}flocon`, t: sansZeros({ z, r: V(p + 'rot'), s: V(p + 'r'), ...col }) });
+          break;
+        }
         case 'anneauxPetales': {
           const nomA = `anneaux:${nom}:${j}`;
           vars[p + 'P'] = c.portee; vars[p + 'L0'] = fois(V(p + 'P'), c.longueur);
@@ -405,6 +418,14 @@ const versionsAlignes = [
 ];
 const departFroid = { rotation: 15, echelle: 1, couleur: { h: 182.4, sat: 0.02, b: 0.1, a: 1 }, couronnesFixes: [] };
 
+// Réglages par défaut du flocon à branches (d'après le flocon des vitres du tableau hiver de poly-ia-test).
+export const branchesParDefaut = trait => ({
+  bras: 6, largeur: 0.07, coeur: 0.32, coeurLargeur: 0.2, profondeur: 1,
+  nombre: { choix: [2, 3, 4] }, position: { hasard: [0.3, 0.85] }, longueur: { hasard: [0.35, 0.6] }, angle: 60, finesse: 0.8,
+  derive: { h: 0, sat: 0, b: 0, a: 0 }, trait,
+});
+export const tourTrait = () => ({ forme: 'SQUARE', taille: 1, raison: 0.95, z: 1, h: 0, sat: -0.03, b: 0.05, a: 0 });
+
 // --- rosaces : les couches par défaut, et les deux exemples (médaillons de pierre ; anneaux de pétales) ------------------
 
 export const tourRelief = () => ({ forme: 'CIRCLE', taille: 1, raison: 0.9, z: 1, h: 0, sat: -0.02, b: 0.05, a: 0 });
@@ -412,6 +433,7 @@ const SANS = { h: 0, sat: 0, b: 0, a: 0 };
 export const NOMS_COUCHES = {
   disque: 'disque', anneau: 'anneau', trou: 'trou (couleur du fond)', petales: 'pétales', perles: 'perles',
   satellites: 'satellites (rosaces autour)', centre: 'rosace au centre', arcs: 'arcs', anneauxPetales: 'anneaux de pétales',
+  flocon: 'flocon à branches',
 };
 export function nouvelleCouche(type, relief, rosace) {
   const base = { type, presence: 1, relief, couleur: { ...SANS } };
@@ -427,6 +449,10 @@ export function nouvelleCouche(type, relief, rosace) {
     case 'centre': return { ...base, rosace, taille: 0.3, trou: true };
     case 'arcs': return { ...base, distance: { hasard: [0.45, 1.45] }, rayon: { hasard: [0.5, 1.2] }, largeur: { hasard: [0.035, 0.06] },
       decalage: { choix: [0, 0.5] }, opposes: false, limite: 0.92 };
+    case 'flocon': {
+      const { trait, ...branches } = branchesParDefaut(null);
+      return { ...base, taille: 0.8, rotation: { hasard: [0, 60] }, branches };
+    }
     case 'anneauxPetales': return { ...base, formes: ['PETALE', 'PETALE', 'PETALE', 'GOUTTE', 'LANCE', 'EVENTAIL', 'LOSANGE'],
       portee: 1, longueur: { hasard: [0.17, 0.27] }, raccourcissement: 0.5, pas: { hasard: [0.5, 0.68] }, fin: 0.16, maxAnneaux: 12,
       torsion: { choix: [0, 7.5, 11.25, 15, 22.5, 30, 45, 137.5] }, moulinet: { choix: [0, 0, 10, 18, -14, 28] }, densite: 1.1, maxPetales: 44,
@@ -503,6 +529,40 @@ const PETALES = {
     },
   },
   motifs: {}, tours: { relief: { ...tourRelief(), raison: 0.92, b: 0.035 } },
+};
+
+// Médaillons de glace : une pièce de glace (dégradé) à pourtour en relief, un à trois flocons superposés.
+const GLACES = [
+  { nom: 'glace', h: 200, sat: 0.22, b: 0.78, poids: 3 }, { nom: 'givre bleu', h: 212, sat: 0.42, b: 0.8, poids: 2 },
+  { nom: 'lavande', h: 262, sat: 0.28, b: 0.8, poids: 1 }, { nom: 'aurore rose', h: 338, sat: 0.26, b: 0.84, poids: 1 },
+  { nom: 'menthe', h: 165, sat: 0.3, b: 0.8, poids: 1 }, { nom: 'or pâle', h: 42, sat: 0.3, b: 0.86, poids: 1 },
+];
+const neige = { h: 0, sat: -0.75, b: 0.75, a: 0 };
+const flocon = (taille, presence) => ({ ...nouvelleCouche('flocon', 'neige'), taille: fois(taille, { hasard: [0.92, 1.04] }), presence,
+  couleur: { ...neige }, branches: { ...nouvelleCouche('flocon').branches, largeur: { hasard: [0.06, 0.1] } } });
+const GLACE = {
+  nom: 'Médaillons de glace', exemple: true, graine: 'givre',
+  tableau: { lignes: 4, colonnes: 4, pas: 2.2, marge: 0.3, fond: { h: 220, sat: 0.45, b: 0.14 }, disposition: 'libre', libre: libre(0.5, 1.75, 18) },
+  medaillon: {
+    type: 'rosace', rosace: 'piece', rotation: { hasard: [0, 360] }, echelle: 1, couleur: { h: 200, sat: 0.22, b: 0.78, a: 1 },
+    palette: GLACES, couronnesFixes: [], versions: [],
+  },
+  rosaces: {
+    piece: {
+      petales: 6, decalagePetales: 0, ordre: 6, decalageOrdre: 0,
+      couches: [
+        { ...nouvelleCouche('disque', 'glace'), rayon: 1, couleur: { h: 0, sat: 0, b: -0.35, a: 0 } },
+        { ...nouvelleCouche('anneau', 'pourtour'), rayon: 1, largeur: { hasard: [0.07, 0.11] } },
+        flocon(0.8, 1), flocon(0.56, 0.5), flocon(0.36, 0.25),
+      ],
+    },
+  },
+  motifs: {},
+  tours: {
+    glace: { ...tourRelief(), raison: 0.985, b: 0.006, sat: -0.004 },
+    pourtour: { ...tourRelief(), raison: 0.88, b: 0.07 },
+    neige: { ...tourRelief(), raison: 0.93, b: 0.05 },
+  },
 };
 
 const FLOCON = {
@@ -593,13 +653,6 @@ export const OEUVRES = {
 
 export const copie = m => structuredClone(m);
 
-// Réglages par défaut du flocon à branches (d'après le flocon des vitres du tableau hiver de poly-ia-test).
-export const branchesParDefaut = trait => ({
-  bras: 6, largeur: 0.07, coeur: 0.32, coeurLargeur: 0.2, profondeur: 1,
-  nombre: { choix: [2, 3, 4] }, position: { hasard: [0.3, 0.85] }, longueur: { hasard: [0.35, 0.6] }, angle: 60, finesse: 0.8,
-  derive: { h: 0, sat: 0, b: 0, a: 0 }, trait,
-});
-export const tourTrait = () => ({ forme: 'SQUARE', taille: 1, raison: 0.95, z: 1, h: 0, sat: -0.03, b: 0.05, a: 0 });
 
 // Passer d'un type de médaillon à l'autre : complète ce qui manque, sans rien effacer (on peut revenir en arrière).
 export function changeType(m, type) {
@@ -635,4 +688,4 @@ export function changeType(m, type) {
 FLOCON.medaillon.branches = branchesParDefaut('trait');
 FLOCON.tours.trait = tourTrait();
 // Les exemples (pas des œuvres d'origine) : le flocon à branches.
-export const EXEMPLES = { flocon: FLOCON, pierre: PIERRE, petales: PETALES };
+export const EXEMPLES = { flocon: FLOCON, pierre: PIERRE, petales: PETALES, glace: GLACE };

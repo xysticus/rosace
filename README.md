@@ -29,7 +29,8 @@ Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » 
 rayons, rosace au centre, arcs traversants coupés au cerclage, anneaux de pétales tordus d'un anneau au suivant). Chaque couche
 a sa probabilité d'être dessinée, son relief et sa couleur. Une **palette** fait tirer à chaque médaillon une de ses couleurs, et
 la **composition libre** pose des médaillons de tailles diverses au hasard, sans qu'ils se chevauchent. C'est la version à plat
-des médaillons 3D d'un autre projet (pierre, verre et pétales).
+des médaillons 3D d'un autre projet (pierre, verre et pétales). Une couche peut aussi être un **flocon à branches** : c'est ce que
+montre l'exemple « Médaillons de glace » (une pièce de glace en dégradé, son pourtour en relief, un à trois flocons superposés).
 
 Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
 dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;

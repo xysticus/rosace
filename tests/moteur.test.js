@@ -116,7 +116,7 @@ test('changer de type de médaillon, et revenir', async () => {
 
 test('rosaces : les exemples se développent, sans plafond', async () => {
   const { EXEMPLES } = await import('../web/modele.js');
-  for (const id of ['pierre', 'petales']) {
+  for (const id of ['pierre', 'petales', 'glace']) {
     const m = EXEMPLES[id];
     const r = developpePourImage(compile(m), { graine: graineDeTexte(m.graine), largeur: 600, hauteur: 600 });
     assert.ok(r.nTours > 1000 && !r.coupe, id);
