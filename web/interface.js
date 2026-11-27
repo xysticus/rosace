@@ -373,6 +373,14 @@ $('importer').addEventListener('change', async () => {
 // « Ne plus demander » (fenêtre de modifications perdues) se défait ici
 $('avertir').addEventListener('change', () => ecrisStockage(CLE_NE_PLUS_DEMANDER, !$('avertir').checked));
 document.querySelector('.menu').addEventListener('toggle', () => { $('avertir').checked = !lisStockage(CLE_NE_PLUS_DEMANDER, false); });
+// le menu se referme après une action (bouton, fichier choisi), sur un clic ailleurs et avec Échap ; pas sur un réglage (case, résolution)
+{
+  const menu = document.querySelector('.menu'), ferme = () => { menu.open = false; };
+  menu.querySelector('.menu-contenu').addEventListener('click', e => { if (e.target.closest('button')) ferme(); });
+  $('importer').addEventListener('change', ferme);
+  document.addEventListener('pointerdown', e => { if (menu.open && !menu.contains(e.target)) ferme(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) ferme(); });
+}
 
 $('resolution').value = lisStockage(CLE_RESOLUTION, 'dpr');
 $('resolution').addEventListener('change', () => { ecrisStockage(CLE_RESOLUTION, $('resolution').value); planifie(); });

@@ -194,3 +194,4 @@ svg.liens { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overfl
 .ascenseur.vertical .curseur-ascenseur { left: 1px; right: 1px; }
 .curseur-ascenseur:hover, .curseur-ascenseur:active { background: var(--accent); opacity: 0.9; }
 .erreur-noeuds { bottom: 20px; }
+.menu > summary { font-size: 1.15em; font-weight: 700; letter-spacing: 1px; }
