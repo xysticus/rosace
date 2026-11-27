@@ -1,7 +1,7 @@
 // Tests du moteur : node --test (depuis la racine du dépôt)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { developpe, developpePourImage, graineDeTexte, analyse, ajuste, couleurDeFond, TAILLE_TOUR } from '../web/moteur.js';
+import { developpe, developpePourImage, graineDeTexte, analyse, ajuste, couleurDeFond, TAILLE_TOUR, deroule } from '../web/moteur.js';
 import { OEUVRES, compile } from '../web/modele.js';
 import { lisValeur, ecrisValeur } from '../web/valeurs.js';
 import { encode, decode } from '../web/partage.js';
@@ -93,10 +93,14 @@ test('flocon à branches : six bras identiques (même graine), ramifications en 
   m.medaillon.branches.coeur = 0;
   m.medaillon.branches.profondeur = 2;
   for (const graine of [1, 2, 3]) {
-    const r = developpe(compile(m), { graine, seuil: 0.001 });
+    const r = developpe(compile(m), { graine, seuil: 0.001, copies: false });
     assert.equal(r.nTours % 6, 0);
     const k = r.nTours / 6, cle = i => `${r.tours[i * TAILLE_TOUR + 24]}/${r.tours[i * TAILLE_TOUR + 26].toFixed(5)}`;
     for (let bras = 1; bras < 6; bras++) for (let i = 0; i < k; i++) assert.equal(cle(bras * k + i), cle(i));
+    // avec les copies : un seul bras développé (et ses paires de ramifications en miroir aussi), un groupe de six copies
+    const rc = developpe(compile(m), { graine, seuil: 0.001 });
+    assert.ok(rc.nTours < k && deroule(rc).length === r.nTours);
+    assert.ok(rc.groupes.some(g => g.n === 6));
   }
 });
 
@@ -119,7 +123,7 @@ test('rosaces : les exemples se développent, sans plafond', async () => {
   for (const id of ['pierre', 'petales', 'glace']) {
     const m = EXEMPLES[id];
     const r = developpePourImage(compile(m), { graine: graineDeTexte(m.graine), largeur: 600, hauteur: 600 });
-    assert.ok(r.nTours > 1000 && !r.coupe, id);
+    assert.ok(deroule(r).length > 1000 && !r.coupe, id);
     assert.equal(compile(m).regles.medaillon.length, m.medaillon.palette.length, 'une version par couleur de la palette');
   }
 });
@@ -150,4 +154,35 @@ test('rosaces : couche chemin SVG et pétales libres', async () => {
   const r = developpePourImage(g, { graine: graineDeTexte(m.graine), largeur: 500, hauteur: 500 });
   assert.ok(r.nTours > 100 && !r.coupe);
   assert.ok(Array.from({ length: r.nTours }, (_, i) => r.tours[i * TAILLE_TOUR + 25]).some(f => f === 10), 'des formes CHEMIN');
+});
+
+test('copies identiques : exactement les mêmes formes dessinées qu\'en déroulant tout', async () => {
+  const { EXEMPLES } = await import('../web/modele.js');
+  const { EXEMPLES_NOEUDS, compileTableau } = await import('../web/exemples_noeuds.js');
+  // appariement des tours (triées par position x), à 1e-5 près : C·M et la matrice directe diffèrent par l'arrondi
+  const memes = (A, B) => {
+    const tri = L => L.map(t => Array.from(t)).sort((u, v) => u[4] - v[4]);
+    const a = tri(A), b = tri(B), pris = new Uint8Array(b.length);
+    let j0 = 0;
+    for (const t of a) {
+      while (j0 < b.length && b[j0][4] < t[4] - 1e-5) j0++;
+      let trouve = false;
+      for (let j = j0; j < b.length && b[j][4] <= t[4] + 1e-5; j++) {
+        if (pris[j] || t.some((x, k) => Math.abs(x - b[j][k]) > 1e-5 * Math.max(1, Math.abs(x)))) continue;
+        pris[j] = 1; trouve = true; break;
+      }
+      if (!trouve) return false;
+    }
+    return true;
+  };
+  for (const [nom, gram] of [['flocon', compile(EXEMPLES.flocon)], ['pierre', compile(EXEMPLES.pierre)], ['glace', compile(EXEMPLES.glace)],
+    ['fleur (nœuds)', compileTableau(EXEMPLES_NOEUDS.fleurNoeuds)]]) {
+    const avec = developpe(gram, { graine: 5, seuil: 0.003 }), sans = developpe(gram, { graine: 5, seuil: 0.003, copies: false });
+    const a = deroule(avec), b = deroule(sans);
+    assert.equal(a.length, b.length, `${nom} : nombre de tours`);
+    assert.ok(memes(a, b), `${nom} : mêmes tours`);
+    assert.equal(avec.nPrims, sans.nPrims, `${nom} : formes dessinées`);
+    assert.ok(avec.nTours <= sans.nTours);
+    for (let i = 0; i < 4; i++) assert.ok(Math.abs(avec.boite[i] - sans.boite[i]) < 1e-5, `${nom} : cadrage`);
+  }
 });

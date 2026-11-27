@@ -60,6 +60,7 @@ uniform int uForme;
 uniform vec2 uGab[${MAX_GABARIT}];
 uniform sampler2D uChemins; // sommets des chemins : [cx, cy, ox, oy] (ligne médiane, décalage en demi-épaisseurs)
 uniform int uDebut;         // premier sommet du chemin dessiné
+uniform vec3 uCopieA, uCopieB; // la copie dessinée (groupe de copies identiques) : x' = A·(x, y, 1), y' = B·(x, y, 1)
 in uvec2 aInst;         // tour, étage
 out vec4 vCouleur;
 
@@ -120,6 +121,7 @@ void main() {
   p = e * vec2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y);
   // M
   p = vec2(t0.x * p.x + t0.z * p.y + t1.x, t0.y * p.x + t0.w * p.y + t1.y);
+  p = vec2(dot(uCopieA, vec3(p, 1.0)), dot(uCopieB, vec3(p, 1.0)));
   float z = t3.z + k * t3.w;
   gl_Position = vec4((p - uVue.xy) * uVue.zw, (uZ.x - z) * uZ.y * 2.0 - 1.0, 1.0);
   float h = mod(t4.x + k * t5.x, 360.0);
@@ -151,7 +153,8 @@ export class RenduGL {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
-    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab', 'uChemins', 'uDebut'].map(n => [n, gl.getUniformLocation(prog, n)]));
+    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab', 'uChemins', 'uDebut', 'uCopieA', 'uCopieB']
+      .map(n => [n, gl.getUniformLocation(prog, n)]));
     this.texChemins = gl.createTexture();
     this.cacheChemins = new Map(); // découpages des chemins, par définition et finesse
     this.tex = gl.createTexture();
@@ -190,15 +193,20 @@ export class RenduGL {
     const inst = new Uint32Array(2 * total), plages = [];
     if (!transparent) {
       let p = 0;
+      // une plage par forme et par groupe de copies identiques (dessinée une fois par copie)
       const cles = [...Object.values(FORMES).filter(f => f !== FORMES.CHEMIN), ...chemins.keys()];
+      const groupeDe = r.groupeDe ?? new Int32Array(r.nTours).fill(-1);
+      const groupesPresents = [-1, ...(r.groupes ?? []).map((_, i) => i)];
       for (const f of cles) {
-        const debut = p / 2;
-        for (let t = 0; t < r.nTours; t++) {
-          const o = t * TAILLE_TOUR;
-          if (!visible(o) || cle(o) !== f) continue;
-          for (let k = 0, n = T[o + 24]; k < n; k++) { inst[p++] = t; inst[p++] = k; }
+        for (const gr of groupesPresents) {
+          const debut = p / 2;
+          for (let t = 0; t < r.nTours; t++) {
+            const o = t * TAILLE_TOUR;
+            if (!visible(o) || cle(o) !== f || groupeDe[t] !== gr) continue;
+            for (let k = 0, n = T[o + 24]; k < n; k++) { inst[p++] = t; inst[p++] = k; }
+          }
+          if (p / 2 > debut) plages.push({ forme: f, debut, n: p / 2 - debut, groupe: gr });
         }
-        if (p / 2 > debut) plages.push({ forme: f, debut, n: p / 2 - debut });
       }
     } else {
       // clé = z quantifié (1/16) puis rang de création, rangée dans un flottant 64 bits : tri natif, rapide
@@ -247,7 +255,9 @@ export class RenduGL {
     for (const f of ANNULAIRES) sommets[f] = 6 * SEGMENTS_ANNEAU;
     for (const [f, g] of Object.entries(GABARITS)) sommets[f] = g.length / 2;
     gl.uniform1i(this.u.uChemins, 1);
-    for (const { forme, debut, n } of plages) {
+    const identite = [[1, 0, 0, 1, 0, 0]];
+    let dessinees = 0;
+    for (const { forme, debut, n, groupe = -1 } of plages) {
       let nSommets = sommets[forme];
       if (forme >= 100) { // un chemin
         const c = chemins.get(forme);
@@ -259,15 +269,20 @@ export class RenduGL {
         if (GABARITS[forme]) gl.uniform2fv(this.u.uGab, GABARITS[forme]);
       }
       if (!nSommets) continue;
-      for (let d = 0; d < n; d += PAQUET) {
-        gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 0, (debut + d) * 8);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, nSommets, Math.min(PAQUET, n - d));
+      for (const C of groupe >= 0 ? r.copies[groupe] : identite) {
+        gl.uniform3f(this.u.uCopieA, C[0], C[2], C[4]);
+        gl.uniform3f(this.u.uCopieB, C[1], C[3], C[5]);
+        for (let d = 0; d < n; d += PAQUET) {
+          gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 0, (debut + d) * 8);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, nSommets, Math.min(PAQUET, n - d));
+        }
+        dessinees += n;
       }
     }
     // attend la fin du dessin pour le chronométrer
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const t2 = performance.now();
-    return { instances: total, transparent, plages: plages.length, msPrepa: t1 - t0, msGPU: t2 - t1 };
+    return { instances: dessinees, transparent, plages: plages.length, msPrepa: t1 - t0, msGPU: t2 - t1 };
   }
 }
 

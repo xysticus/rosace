@@ -2,7 +2,7 @@
 // Les œuvres de la version 1, reconstruites en graphe, doivent donner exactement les mêmes tours.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { developpePourImage, graineDeTexte, TAILLE_TOUR } from '../web/moteur.js';
+import { developpePourImage, graineDeTexte, TAILLE_TOUR, deroule } from '../web/moteur.js';
 import { OEUVRES, EXEMPLES, compile, placementsSommets } from '../web/modele.js';
 import { BOITES, compileGraphe, valide, ErreurGraphe } from '../web/graphe.js';
 
@@ -344,7 +344,7 @@ function unMotif(boite, reglages) {
   const m = g.b(boite, reglages, { motif: g.b('transformer', { s: 0.1, r: 20 }, { motif: g.b('tour', { forme: 'SQUARE', raison: 0.5 }) }) });
   g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: g.b('medaillon', {}, { motif: m }) });
   const r = developpePourImage(compileGraphe(propre(g)), { graine: 1, largeur: 300, hauteur: 300 });
-  return Array.from({ length: r.nTours }, (_, i) => r.tours.slice(i * TAILLE_TOUR, i * TAILLE_TOUR + 6));
+  return deroule(r).map(t => t.slice(0, 6)); // copies comprises
 }
 
 test('Répéter en grille : colonnes × lignes, centrée', () => {

@@ -191,9 +191,21 @@ export function analyse(gram) {
 // Développement
 
 const taille = m => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+function inverse(m) {
+  const d = m[0] * m[3] - m[1] * m[2];
+  return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d];
+}
+const egalCouleur = (a, b) => a.h === b.h && a.sat === b.sat && a.b === b.b && a.a === b.a;
+// Des copies identiques : même couleur, même couche, mêmes paramètres, même taille (la matrice ne diffère que par un déplacement,
+// une rotation ou un miroir).
+function copiesIdentiques(k) {
+  const d0 = Math.abs(k[0].M[0] * k[0].M[3] - k[0].M[1] * k[0].M[2]), p0 = JSON.stringify(k[0].p);
+  return k.every(x => egalCouleur(x.c, k[0].c) && x.z === k[0].z && JSON.stringify(x.p) === p0
+    && Math.abs(Math.abs(x.M[0] * x.M[3] - x.M[1] * x.M[2]) - d0) <= 1e-9 * Math.max(1e-300, d0));
+}
 
 class Sortie {
-  constructor() { this.buf = new Float32Array(TAILLE_TOUR * 4096); this.n = 0; this.nPrims = 0; }
+  constructor() { this.buf = new Float32Array(TAILLE_TOUR * 4096); this.n = 0; this.nPrims = 0; this.mult = 1; }
   ajoute(M, P, s, theta, z0, dz, c, dh, dsat, db, da, n, forme, q = 0, alpha = 0, chemin = null) {
     if (this.n * TAILLE_TOUR >= this.buf.length) {
       const b = new Float32Array(this.buf.length * 2); b.set(this.buf); this.buf = b;
@@ -208,13 +220,17 @@ class Sortie {
     if (chemin) { // forme libre : demi-épaisseur, tracé ou rempli, rang, centre de gravité
       b[o + 27] = chemin.demi; b[o + 28] = chemin.trait ? 1 : 0; b[o + 29] = chemin.rang; b[o + 30] = chemin.centre[0]; b[o + 31] = chemin.centre[1];
     }
-    this.n++; this.nPrims += n;
+    this.n++; this.nPrims += n * this.mult; // formes réellement dessinées (copies comprises)
   }
 }
 
 // Développe la grammaire. seuil : taille minimale (en unités du dessin) d'un appel de règle, en dessous de laquelle on ne le
 // développe pas (CFDG : 0,3 pixel). Renvoie { tours (Float32Array), nTours, nPrims, boite, zmin, zmax, coupe }.
-export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds = 2e6, tours = analyse(gram) } = {}) {
+// Copies identiques : quand une répétition à même graine ne fait que déplacer, tourner ou refléter (sans changer la taille, la
+// couleur, la couche ni les paramètres), seule la première copie est développée ; les autres sont des matrices C_i = M_i·M₀⁻¹
+// appliquées à toute sa descendance (r.groupes), que le rendu dessine copie par copie. Avec copies: false, tout est déroulé
+// (nécessaire pour trier les transparences).
+export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds = 2e6, tours = analyse(gram), copies = true } = {}) {
   const sortie = new Sortie();
   // les chemins de la grammaire : { boite, centre, demi, trait } (préparés par prepareChemin, chemins.js)
   const cheminDe = k => {
@@ -226,8 +242,21 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
   let coupe = false, noeuds = 0;
   const logSeuil = Math.log(seuil);
 
+  const groupes = [], ouverts = []; // groupes de copies : { parent, debut, fin, matrices (copies 1..n-1), n }
   while (pile.length) {
     const nd = pile.pop();
+    if (nd.fermeGroupe !== undefined) { // toute la descendance de la première copie est développée
+      const gr = groupes[nd.fermeGroupe];
+      gr.fin = sortie.n;
+      ouverts.pop();
+      sortie.mult /= gr.n;
+      continue;
+    }
+    if (nd.ouvreGroupe !== undefined) {
+      groupes[nd.ouvreGroupe].debut = sortie.n;
+      ouverts.push(nd.ouvreGroupe);
+      sortie.mult *= groupes[nd.ouvreGroupe].n;
+    }
     const tour = tours[nd.regle];
     if (tour) { // la tour entière en un enregistrement
       const q = nd.p?.q ?? tour.q, alpha = nd.p?.alpha ?? tour.alpha;
@@ -271,6 +300,8 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
       if (ap.repete) cRep = ajustement(evalueT(ap.repete.t || {}, tire, vars));
       let cBase = c0;
       const rangCommun = ap.repete?.memeGraine ? rang++ : -1;
+      const enfantsAvant = enfants.length, toursAvant = sortie.n;
+      const copiesCalculees = []; // pour reconnaître des copies identiques
       for (let i = 0; i < n; i++) {
         // réévalués à chaque tour de boucle, comme CFDG ; une liste d'ajustements s'applique dans l'ordre
         if (ap.repete) vars['#i'] = i;
@@ -281,17 +312,42 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
         if (ap.forme) {
           const f = FORMES[ap.forme];
           const ch = f === FORMES.CHEMIN ? cheminDe(evalue(ap.chemin, tire, vars)) : null;
-          sortie.ajoute(M, IDENTITE, 1, 0, z, 0, c, 0, 0, 0, 0, 1, f,
-            ap.q === undefined ? 0.8 : evalue(ap.q, tire, vars), ap.alpha === undefined ? Math.PI : evalue(ap.alpha, tire, vars), ch);
+          const q = ap.q === undefined ? 0.8 : evalue(ap.q, tire, vars), alpha = ap.alpha === undefined ? Math.PI : evalue(ap.alpha, tire, vars);
+          copiesCalculees.push({ M, c, z, p: [f, q, alpha, ch?.rang ?? -1] });
+          sortie.ajoute(M, IDENTITE, 1, 0, z, 0, c, 0, 0, 0, 0, 1, f, q, alpha, ch);
         } else if (taille(M) >= seuil) {
           const regle = typeof ap.regle === 'string' ? ap.regle : evalue(ap.regle, tire, vars);
-          enfants.push({ regle, M, c, z, g, p: ap.params ? evalueT(ap.params, tire, vars) : null });
+          const p = ap.params ? evalueT(ap.params, tire, vars) : null;
+          copiesCalculees.push({ M, c, z, p: [regle, p] });
+          enfants.push({ regle, M, c, z, g, p });
         }
         if (cRep) { Mr = compose(Mr, cRep.m); cBase = ajusteCouleur(cBase, cRep); zr += cRep.z; }
+      }
+      // des copies identiques (même graine, ne différant que par un déplacement de même taille) : une seule est développée
+      if (copies && rangCommun >= 0 && copiesCalculees.length === n && n > 1 && copiesIdentiques(copiesCalculees)) {
+        const M0i = inverse(copiesCalculees[0].M);
+        const gid = groupes.length;
+        groupes.push({ parent: ouverts.at(-1) ?? -1, n, matrices: copiesCalculees.slice(1).map(k => compose(k.M, M0i)), debut: 0, fin: 0 });
+        if (ap.forme) { // une forme : on garde la première (les n formes dessinées sont déjà comptées)
+          sortie.n = toursAvant + 1;
+          Object.assign(groupes[gid], { debut: toursAvant, fin: toursAvant + 1 });
+        } else { // une règle : la première copie ouvre le groupe, une marque le ferme après toute sa descendance
+          const premier = enfants[enfantsAvant];
+          enfants.length = enfantsAvant;
+          enfants.push({ ...premier, ouvreGroupe: gid }, { fermeGroupe: gid });
+        }
       }
     }
     for (let i = enfants.length - 1; i >= 0; i--) pile.push(enfants[i]); // ordre de création : en profondeur, dans l'ordre écrit
   }
+  // les listes complètes des copies de chaque groupe : celles de son parent × les siennes (identité comprise)
+  const completes = [];
+  groupes.forEach((gr, i) => {
+    const propres = [IDENTITE, ...gr.matrices], parent = gr.parent >= 0 ? completes[gr.parent] : [IDENTITE];
+    completes[i] = parent.flatMap(Cp => propres.map(C => compose(Cp, C)));
+  });
+  const groupeDe = new Int32Array(sortie.n).fill(-1);
+  groupes.forEach((gr, i) => { for (let t = gr.debut; t < gr.fin; t++) groupeDe[t] = i; }); // les groupes intérieurs, créés après, l'emportent
 
   // boîte englobante (étage 0 de chaque tour : les étages suivants sont emboîtés dedans) et étendue des z
   const b = sortie.buf, boite = [Infinity, Infinity, -Infinity, -Infinity];
@@ -302,7 +358,9 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
   };
   for (let i = 0; i < sortie.n; i++) {
     const o = i * TAILLE_TOUR;
-    const m = compose(Array.from(b.subarray(o, o + 6)), Array.from(b.subarray(o + 6, o + 12)));
+    const m0 = compose(Array.from(b.subarray(o, o + 6)), Array.from(b.subarray(o + 6, o + 12)));
+    for (const C of groupeDe[i] >= 0 ? completes[groupeDe[i]] : [IDENTITE]) {
+    const m = compose(C, m0);
     const forme = b[o + 25];
     if (forme === FORMES.CHEMIN) { // la boîte du chemin (élargie de la demi-épaisseur s'il est tracé)
       const c = gram.chemins[b[o + 29]], e = c.trait ? c.demi : 0, [x0, y0, x1, y1] = c.boite;
@@ -322,11 +380,34 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
         boite[1] = Math.min(boite[1], Y); boite[3] = Math.max(boite[3], Y);
       }
     }
+    }
     const z0 = b[o + 14], z1 = z0 + (b[o + 24] - 1) * b[o + 15];
     zmin = Math.min(zmin, z0, z1); zmax = Math.max(zmax, z0, z1);
   }
   return { tours: sortie.buf.subarray(0, sortie.n * TAILLE_TOUR), nTours: sortie.n, nPrims: sortie.nPrims, boite, zmin, zmax, coupe,
-    chemins: gram.chemins ?? [] };
+    chemins: gram.chemins ?? [], groupes, copies: completes, groupeDe };
+}
+
+// Toutes les tours, copies comprises : la tour (Float32Array) avec sa matrice M remplacée par C·M (pour les essais).
+export function deroule(r) {
+  const res = [];
+  for (let t = 0; t < r.nTours; t++) {
+    const tour = r.tours.slice(t * TAILLE_TOUR, (t + 1) * TAILLE_TOUR), M = Array.from(tour.subarray(0, 6));
+    for (const C of r.groupeDe?.[t] >= 0 ? r.copies[r.groupeDe[t]] : [IDENTITE]) {
+      const u = tour.slice();
+      u.set(compose(C, M), 0);
+      res.push(u);
+    }
+  }
+  return res;
+}
+
+export function aDesTransparences(r) {
+  for (let t = 0; t < r.nTours; t++) {
+    const o = t * TAILLE_TOUR, a = r.tours[o + 19], da = r.tours[o + 23];
+    if (!(a <= 0 && da <= 0) && (a < 1 || da !== 0)) return true;
+  }
+  return false;
 }
 
 // Développe pour une image de largeur × hauteur pixels : une première passe grossière donne le cadrage (pixels par unité),
@@ -344,6 +425,8 @@ export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx
   if (!(boite[2] > boite[0])) boite = [-1, -1, 1, 1]; // rien à dessiner
   const L = boite[2] - boite[0] + 2 * marge, H = boite[3] - boite[1] + 2 * marge;
   const ppu = Math.min(largeur / L, hauteur / H);
-  const r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims });
+  let r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims });
+  // des transparences se trient forme par forme, copies comprises : on déroule alors tout
+  if (r.groupes.length && aDesTransparences(r)) r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims, copies: false });
   return { ...r, vue: { cx: (boite[0] + boite[2]) / 2, cy: (boite[1] + boite[3]) / 2, ppu } };
 }
