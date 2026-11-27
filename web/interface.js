@@ -394,6 +394,10 @@ function masqueGraphe(masque) {
   planifie();
 }
 $('voirGraphe').addEventListener('click', () => masqueGraphe(!document.body.classList.contains('graphe-masque')));
+// un clic sur l'aperçu, à côté du graphe : le tableau en grand
+document.querySelector('.toile-cadre').addEventListener('click', () => {
+  if (document.body.classList.contains('mode-noeuds') && !document.body.classList.contains('graphe-masque')) masqueGraphe(true);
+});
 masqueGraphe(lisStockage(CLE_GRAPHE_MASQUE, false));
 
 addEventListener('resize', () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => planifie(), 200); });
