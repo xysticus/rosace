@@ -56,8 +56,10 @@ function remplisListe() {
     for (const nom of mes) g2.append(new Option(nom, `perso:${nom}`));
     s.append(g2);
   }
-  s.append(new Option('(tableau modifié)', 'modifie'));
-  s.lastChild.disabled = true;
+  // tableau venu d'un lien ou d'un fichier, qui n'est pas dans la liste
+  const aucun = new Option('(tableau non enregistré)', 'aucun');
+  aucun.disabled = aucun.hidden = true;
+  s.append(aucun);
   majListe();
 }
 
@@ -67,9 +69,13 @@ function estModifie() {
   const ref = source.type === 'perso' ? mesTableaux()[source.nom] : COLLECTIONS[source.type][source.id];
   return !ref || sansGraine(ref) !== sansGraine(modele);
 }
+// La liste montre toujours le tableau d'origine ; une étoile après « Tableau » signale des modifications non enregistrées.
 function majListe() {
   const modifie = estModifie();
-  $('tableau').value = modifie ? 'modifie' : `${source.type}:${source.type === 'perso' ? source.nom : source.id}`;
+  const valeur = source ? `${source.type}:${source.type === 'perso' ? source.nom : source.id}` : 'aucun';
+  $('tableau').value = [...$('tableau').options].some(o => o.value === valeur) ? valeur : 'aucun';
+  $('etiquetteTableau').textContent = modifie ? 'Tableau *' : 'Tableau';
+  $('etiquetteTableau').title = modifie ? 'modifications non enregistrées (Enregistrer, Lien ou export JSON pour les garder)' : '';
   $('supprimer').disabled = source?.type !== 'perso';
 }
 
@@ -195,6 +201,10 @@ $('boutonGalerie').addEventListener('click', () => galerie.bascule());
 // --- barre --------------------------------------------------------------------------------------------------------------
 
 $('tableau').addEventListener('change', () => {
+  if (estModifie() && !confirm('Les modifications du tableau affiché ne sont pas enregistrées : elles vont être perdues. Continuer ?')) {
+    majListe(); // on reste sur le tableau en cours
+    return;
+  }
   const [type, ...reste] = $('tableau').value.split(':');
   const cle = reste.join(':');
   if (type === 'oeuvre' || type === 'exemple') charge(COLLECTIONS[type][cle], { type, id: cle });
