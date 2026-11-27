@@ -5,7 +5,7 @@
 
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
 import { OEUVRES, EXEMPLES, copie } from './modele.js';
-import { EXEMPLES_NOEUDS, compileTableau, formatDuTableau } from './exemples_noeuds.js';
+import { EXEMPLES_NOEUDS, compileTableau, formatDuTableau, estTuile } from './exemples_noeuds.js';
 import { ErreurGraphe } from './graphe.js';
 import { EditeurNoeuds } from './noeuds.js';
 import { enNoeuds } from './conversion.js';
@@ -147,6 +147,15 @@ function dessine() {
     (r.coupe ? ' · PLAFOND ATTEINT : image incomplète (récursion trop longue ?)' : '') +
     `\nmoteur ${(t1 - t0).toFixed(0)} ms · préparation ${m.msPrepa.toFixed(0)} ms · processeur graphique ${m.msGPU.toFixed(0)} ms` +
     (m.transparent ? ' · transparences triées' : '');
+  // une tuile périodique : la montrer répétée, pour juger du raccord
+  const tuile = estTuile(modele);
+  $('cadreRaccord').classList.toggle('cache', !tuile);
+  if (tuile) {
+    const r2 = $('raccord'), l = 110;
+    r2.style.backgroundImage = `url(${toile.toDataURL()})`;
+    r2.style.backgroundSize = `${l}px ${l * f}px`;
+  }
+
   // ?capture : montre le contenu du canevas dans une image (les captures d'écran sans affichage ne voient pas WebGL)
   if (location.search.includes('capture')) {
     let copie2d = document.getElementById('capture');

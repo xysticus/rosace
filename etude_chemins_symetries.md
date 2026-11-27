@@ -172,7 +172,17 @@ Reste : l'édition des points à la souris (étape 4, plus tard).
 - **Panneaux** : disposition « pavage (papier peint) » et réglage « recadrer ». Exemples « Papier peint (p6m) » et
   « Pavage et frise (nœuds) ».
 
-Reste : la tuile périodique et son export (étape 8).
+### 3 quater. Étape 8 faite (2026-11-28) : la tuile périodique
+
+Case « tuile périodique » d'un pavage (panneaux et sortie « Pavage (tableau) ») : la vue est cadrée exactement sur la période
+rectangulaire du réseau (A × B ; A × A√3 pour l'hexagone ; pas de tuile pour un réseau oblique, sauf à angle droit), le
+pavage étendu tout autour ; l'export PNG donne une tuile qui se raccorde sans couture, et la page la montre répétée sous
+l'image pour juger du raccord. Testé : toute forme décalée d'une période retombe sur une autre (p4g, p6m, cmm, pg).
+
+En chemin : le rendu ne dessine plus les copies hors de la vue (chaque groupe connaît la boîte de sa première copie) ; le
+plafond de formes porte sur ce que le moteur développe, et les groupes encore ouverts à une coupure se referment.
+
+Le programme de l'étude est réalisé, sauf l'édition des points d'un chemin à la souris (laissée pour plus tard).
 
 ## 4. Risques
 

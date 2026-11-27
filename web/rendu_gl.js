@@ -256,6 +256,7 @@ export class RenduGL {
     for (const [f, g] of Object.entries(GABARITS)) sommets[f] = g.length / 2;
     gl.uniform1i(this.u.uChemins, 1);
     const identite = [[1, 0, 0, 1, 0, 0]];
+    const vue = [cx - W / (2 * ppu), cy - H / (2 * ppu), cx + W / (2 * ppu), cy + H / (2 * ppu)];
     let dessinees = 0;
     for (const { forme, debut, n, groupe = -1 } of plages) {
       let nSommets = sommets[forme];
@@ -269,7 +270,9 @@ export class RenduGL {
         if (GABARITS[forme]) gl.uniform2fv(this.u.uGab, GABARITS[forme]);
       }
       if (!nSommets) continue;
+      const bg = groupe >= 0 ? r.boitesGroupes?.[groupe] : null;
       for (const C of groupe >= 0 ? r.copies[groupe] : identite) {
+        if (bg && horsDeVue(bg, C, vue)) continue; // une copie hors de la vue n'est pas dessinée
         gl.uniform3f(this.u.uCopieA, C[0], C[2], C[4]);
         gl.uniform3f(this.u.uCopieB, C[1], C[3], C[5]);
         for (let d = 0; d < n; d += PAQUET) {
@@ -284,6 +287,17 @@ export class RenduGL {
     const t2 = performance.now();
     return { instances: dessinees, transparent, plages: plages.length, msPrepa: t1 - t0, msGPU: t2 - t1 };
   }
+}
+
+// La boîte b, transformée par C, est-elle entièrement hors de la vue ?
+function horsDeVue([x0, y0, x1, y1], C, [vx0, vy0, vx1, vy1]) {
+  if (!(x1 >= x0)) return false;
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+    const X = C[0] * x + C[2] * y + C[4], Y = C[1] * x + C[3] * y + C[5];
+    a = Math.min(a, X); b = Math.min(b, Y); c = Math.max(c, X); d = Math.max(d, Y);
+  }
+  return c < vx0 || a > vx1 || d < vy0 || b > vy1;
 }
 
 // Les chemins utilisés : découpés en triangles (à une finesse qui dépend de leur plus grande taille à l'écran), rangés dans

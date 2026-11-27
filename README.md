@@ -36,7 +36,8 @@ libres (chemins) ».
 
 **Symétries** : boîte Symétrie (Cn, Dn) ; les 17 groupes de papier peint et les 7 frises, en fond (Pavage), en cadre (Frise)
 ou pour tout le tableau (disposition « pavage », aussi dans les panneaux). Les copies identiques sont dessinées par le
-processeur graphique : un pavage de millions de formes reste instantané. Exemples « Papier peint (p6m) » et « Pavage et frise
+processeur graphique : un pavage de millions de formes reste instantané. Une **tuile périodique** se raccorde sans couture (papier
+peint, tissu, fond d'écran) : l'export PNG la donne, et la page la montre répétée. Exemples « Papier peint (p6m) » et « Pavage et frise
 (nœuds) ».
 
 Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches

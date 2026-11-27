@@ -69,11 +69,30 @@ export function reglesPavage(P, regle) {
   const g = PAPIERS_PEINTS[P.groupe] ?? PAPIERS_PEINTS.p4m;
   const { a, b } = reseau(g.reseau, P.a, P.b, P.angle);
   const meme = P.identiques ? { memeGraine: true } : {};
-  const dA = -0.5 * (P.colonnes - 1), dB = -0.5 * (P.lignes - 1);
+  // tuile : assez de mailles tout autour pour que tout ce qui touche la tuile soit dessiné
+  const nc = P.tuile ? Math.max(P.colonnes, 9) : P.colonnes, nl = P.tuile ? Math.max(P.lignes, 9) : P.lignes;
+  const dA = -0.5 * (nc - 1), dB = -0.5 * (nl - 1);
   return {
-    START: [{ appels: [{ regle: 'rangee', repete: { n: P.colonnes, t: { x: a[0], y: a[1] }, ...meme },
+    START: [{ appels: [{ regle: 'rangee', repete: { n: nc, t: { x: a[0], y: a[1] }, ...meme },
       avant: { x: dA * a[0] + dB * b[0], y: dA * a[1] + dB * b[1] } }] }],
-    rangee: [{ appels: [{ regle: 'maille', repete: { n: P.lignes, t: { x: b[0], y: b[1] }, ...meme } }] }],
+    rangee: [{ appels: [{ regle: 'maille', repete: { n: nl, t: { x: b[0], y: b[1] }, ...meme } }] }],
     maille: [{ appels: [{ regle, repete: { n: g.ops.length, t: {}, ...meme }, t: operationsParIndice(g.ops, { a, b }) }] }],
   };
+}
+
+// La tuile périodique d'un pavage : un rectangle qui se raccorde sans couture à ses voisins (largeur, hauteur), ou null si le
+// réseau n'a pas de période rectangulaire (oblique, sauf à angle droit). Hexagone : A × A√3 (a et 2b + a).
+export function tuileDuPavage(P) {
+  const g = PAPIERS_PEINTS[P.groupe];
+  if (!g) return null;
+  if (g.reseau === 'oblique' && Math.abs(P.angle - 90) > 1e-9) return null;
+  if (g.reseau === 'hexagone') return { largeur: P.a, hauteur: P.a * Math.sqrt(3) };
+  if (g.reseau === 'carre') return { largeur: P.a, hauteur: P.a };
+  return { largeur: P.a, hauteur: P.b };
+}
+
+// Le cadre et le format d'une tuile (pour la grammaire), ou {} si pas de tuile.
+export function cadreTuile(P) {
+  const t = P?.tuile ? tuileDuPavage(P) : null;
+  return t ? { cadre: [-t.largeur / 2, -t.hauteur / 2, t.largeur / 2, t.hauteur / 2], format: t.hauteur / t.largeur, marge: 0 } : {};
 }

@@ -760,7 +760,7 @@ export class EditeurNoeuds {
       } else if (typeof v === 'boolean') {
         champs.push(o.caseACocher({ identiques: 'copies identiques', fige: 'figée (tirée une fois)',
           absolu: 'couleur absolue (remplace celle reçue)', centrer: 'centrer la grille', orienter: 'tourner chaque copie vers l\'extérieur',
-          coins: 'un motif à chaque coin' }[cle] ?? cle, R, cle));
+          coins: 'un motif à chaque coin', tuile: 'tuile périodique (un motif à répéter sans couture)' }[cle] ?? cle, R, cle));
       } else if (cle === 'couleur' || cle === 'fond') {
         champs.push(el('div', { class: 'sous-titre' }, cle === 'fond' ? 'fond' : 'couleur'), o.couleur(v, { opacite: cle === 'couleur', teinteAleatoire: true }));
       } else if (cle === 'recursion') {

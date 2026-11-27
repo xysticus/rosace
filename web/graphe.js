@@ -14,7 +14,7 @@
 
 import { placementsLibres, reglesRosaces, reglesFlocon, regleDeTour } from './modele.js';
 import { cheminDepuisSVG, prepareChemin } from './chemins.js';
-import { PAPIERS_PEINTS, FRISES, reseau as reseauDe, operationsParIndice, reglesPavage } from './symetries.js';
+import { PAPIERS_PEINTS, FRISES, reseau as reseauDe, operationsParIndice, reglesPavage, cadreTuile } from './symetries.js';
 
 // --- le catalogue ----------------------------------------------------------------------------------------------------------
 // entrees : { nom: type } ; type 'motif', 'motif*' (plusieurs liens), 'medaillon' ; sortie : type de la sortie (ou null).
@@ -63,7 +63,7 @@ export const BOITES = {
     reglages: { nombre: 16, tailleMin: 0.5, tailleMax: 1.5, largeur: 12, hauteur: 12, ecart: 1.06, rayon: 1, marge: 0.3, format: 1,
       recadrer: 0, fond: { h: 0, sat: 0, b: 0 } } },
   pavageTableau: { titre: 'Pavage (tableau)', famille: 'sorties', entrees: { medaillon: 'medaillon', decor: 'motif?' }, sortie: null,
-    reglages: { groupe: 'p4m', a: 1.2, b: 1.2, angle: 70, colonnes: 5, lignes: 5, identiques: true, marge: 0.2, format: 1, recadrer: 0,
+    reglages: { groupe: 'p4m', a: 1.2, b: 1.2, angle: 70, colonnes: 5, lignes: 5, identiques: true, tuile: false, marge: 0.2, format: 1, recadrer: 0,
       fond: { h: 0, sat: 0, b: 0 } } },
 };
 export const SORTIES = ['grille', 'libre', 'pavageTableau'];
@@ -181,6 +181,8 @@ export function compileGraphe(G, graine = '') {
     regles.START[0].appels.unshift({ regle: 'decor' });
     regles.decor = [version];
   }
+  const tuile = sortie.type === 'pavageTableau' ? cadreTuile(T) : {};
+  if (tuile.cadre) return { depart: 'START', fond: fondCFDG(T.fond), regles, chemins: ctx.chemins, ...tuile };
   return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, format: T.format ?? 1, regles, chemins: ctx.chemins,
     ...(T.recadrer > 0 ? { recadre: T.recadrer, centre: centreTableau(sortie.type, T) } : {}) };
 }

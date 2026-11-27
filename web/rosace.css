@@ -172,3 +172,6 @@ svg.liens { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overfl
 .groupe-liste .panneau { margin-left: 0; margin-right: 0; }
 .resume-reglages { display: block; font-weight: normal; color: var(--discret); font-size: 0.85em; margin-left: 1.2em; }
 .svg-chemin { width: 100%; font: 12px/1.4 ui-monospace, monospace; resize: vertical; }
+.raccord { margin: 8px auto 0; max-width: 420px; }
+.raccord #raccord { width: 100%; height: 220px; border: 1px solid var(--bord); border-radius: 6px; background-repeat: repeat; }
+.raccord figcaption { text-align: center; }

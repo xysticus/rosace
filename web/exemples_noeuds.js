@@ -2,6 +2,7 @@
 
 import { BOITES, compileGraphe } from './graphe.js';
 import { OEUVRES, compile, placementsSommets } from './modele.js';
+import { cadreTuile } from './symetries.js';
 
 // Compile un tableau : son graphe s'il en a un, sinon ses panneaux. Renvoie la grammaire (avec `format`).
 export function compileTableau(m, graine = m.graine ?? '') {
@@ -12,8 +13,15 @@ export function compileTableau(m, graine = m.graine ?? '') {
 // La boîte de sortie d'un graphe (Grille ou Composition libre), et le rapport hauteur / largeur du tableau.
 export const sortieDuGraphe = G => G.noeuds[G.sortie];
 export function formatDuTableau(m) {
+  // une tuile périodique impose son format (hauteur / largeur de la période)
+  const P = m.graphe ? (sortieDuGraphe(m.graphe)?.type === 'pavageTableau' ? sortieDuGraphe(m.graphe).reglages : null)
+    : m.tableau.disposition === 'pavage' ? m.tableau.pavage : null;
+  const t = cadreTuile(P);
+  if (t.format) return t.format;
   return (m.graphe ? sortieDuGraphe(m.graphe)?.reglages.format : m.tableau.format) || 1;
 }
+export const estTuile = m => formatDuTableau(m) && !!cadreTuile(m.graphe ? (sortieDuGraphe(m.graphe)?.type === 'pavageTableau' ? sortieDuGraphe(m.graphe).reglages : null)
+  : m.tableau.disposition === 'pavage' ? m.tableau.pavage : null).cadre;
 
 // --- construire un graphe -------------------------------------------------------------------------------------------------
 

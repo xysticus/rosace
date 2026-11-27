@@ -1,6 +1,6 @@
 import { graineDeTexte } from './moteur.js';
 import { cheminDepuisSVG, prepareChemin } from './chemins.js';
-import { reglesPavage } from './symetries.js';
+import { reglesPavage, cadreTuile } from './symetries.js';
 
 // Le modèle d'un tableau, tel que l'interface l'édite, et sa compilation en grammaire pour moteur.js.
 //
@@ -54,6 +54,8 @@ export function compile(m, graine = m.graine ?? '') {
   else if (M.type === 'rosace') compileRosaces(m, regles, chemins);
   else compileCouronnes(m, regles);
   for (const [nom, t] of Object.entries(m.tours)) regles[regleTour(nom)] = regleDeTour(t, regleTour(nom));
+  const tuile = T.disposition === 'pavage' ? cadreTuile(T.pavage) : {};
+  if (tuile.cadre) return { depart: 'START', fond: fondCFDG(T.fond), regles, ...(chemins.length ? { chemins } : {}), ...tuile };
   return { depart: 'START', fond: fondCFDG(T.fond), marge: T.marge, regles, ...(chemins.length ? { chemins } : {}),
     ...(T.recadrer > 0 ? { recadre: T.recadrer, centre: T.disposition === 'libre' || T.disposition === 'pavage' ? [0, 0]
       : [((T.colonnes - 1) * T.pas) / 2, ((T.lignes - 1) * T.pas) / 2] } : {}) };

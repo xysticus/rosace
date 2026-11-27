@@ -209,7 +209,7 @@ function copiesIdentiques(k) {
 }
 
 class Sortie {
-  constructor() { this.buf = new Float32Array(TAILLE_TOUR * 4096); this.n = 0; this.nPrims = 0; this.mult = 1; }
+  constructor() { this.buf = new Float32Array(TAILLE_TOUR * 4096); this.n = 0; this.nPrims = 0; this.nDev = 0; this.mult = 1; }
   ajoute(M, P, s, theta, z0, dz, c, dh, dsat, db, da, n, forme, q = 0, alpha = 0, chemin = null) {
     if (this.n * TAILLE_TOUR >= this.buf.length) {
       const b = new Float32Array(this.buf.length * 2); b.set(this.buf); this.buf = b;
@@ -224,7 +224,7 @@ class Sortie {
     if (chemin) { // forme libre : demi-épaisseur, tracé ou rempli, rang, centre de gravité
       b[o + 27] = chemin.demi; b[o + 28] = chemin.trait ? 1 : 0; b[o + 29] = chemin.rang; b[o + 30] = chemin.centre[0]; b[o + 31] = chemin.centre[1];
     }
-    this.n++; this.nPrims += n * this.mult; // formes réellement dessinées (copies comprises)
+    this.n++; this.nPrims += n * this.mult; this.nDev += n; // formes dessinées (copies comprises), formes développées
   }
 }
 
@@ -271,7 +271,7 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
       n = Math.max(1, Math.min(n, ETAGES_MAX));
       sortie.ajoute(nd.M, tour.P, tour.s, tour.theta, nd.z + tour.zP, tour.dz, nd.c,
         tour.dh, tour.dsat, tour.db, tour.da, n, tour.forme, q, alpha, ch);
-      if (sortie.nPrims > maxPrims) { coupe = true; break; }
+      if (sortie.nDev > maxPrims) { coupe = true; break; } // le plafond porte sur ce que le moteur développe
       continue;
     }
     const versions = gram.regles[nd.regle];
@@ -344,6 +344,7 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     }
     for (let i = enfants.length - 1; i >= 0; i--) pile.push(enfants[i]); // ordre de création : en profondeur, dans l'ordre écrit
   }
+  for (const gid of ouverts) groupes[gid].fin = sortie.n; // développement coupé : les groupes encore ouverts se referment là
   // les listes complètes des copies de chaque groupe : celles de son parent × les siennes (identité comprise)
   const completes = [];
   groupes.forEach((gr, i) => {
@@ -360,10 +361,15 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     [FORMES.TRIANGLE]: [[0, 1 / Math.sqrt(3)], [-0.5, -0.5 / Math.sqrt(3)], [0.5, -0.5 / Math.sqrt(3)]],
     [FORMES.SQUARE]: [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]],
   };
+  // la boîte de la première copie de chaque groupe (ses propres tours) : le rendu saute les copies hors de la vue
+  const boitesGroupes = groupes.map(() => [Infinity, Infinity, -Infinity, -Infinity]);
   for (let i = 0; i < sortie.n; i++) {
     const o = i * TAILLE_TOUR;
     const m0 = compose(Array.from(b.subarray(o, o + 6)), Array.from(b.subarray(o + 6, o + 12)));
+    const bg = groupeDe[i] >= 0 ? boitesGroupes[groupeDe[i]] : null;
     for (const C of groupeDe[i] >= 0 ? completes[groupeDe[i]] : [IDENTITE]) {
+    const avant = [...boite];
+    if (bg) boite.splice(0, 4, Infinity, Infinity, -Infinity, -Infinity);
     const m = compose(C, m0);
     const forme = b[o + 25];
     if (forme === FORMES.CHEMIN) { // la boîte du chemin (élargie de la demi-épaisseur s'il est tracé)
@@ -384,12 +390,16 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
         boite[1] = Math.min(boite[1], Y); boite[3] = Math.max(boite[3], Y);
       }
     }
+    if (bg) { // la boîte de cette copie : pour la première (C = identité), c'est celle du groupe ; puis on réunit
+      if (C === IDENTITE || completes[groupeDe[i]][0] === C) for (let k = 0; k < 2; k++) { bg[k] = Math.min(bg[k], boite[k]); bg[k + 2] = Math.max(bg[k + 2], boite[k + 2]); }
+      for (let k = 0; k < 2; k++) { boite[k] = Math.min(boite[k], avant[k]); boite[k + 2] = Math.max(boite[k + 2], avant[k + 2]); }
+    }
     }
     const z0 = b[o + 14], z1 = z0 + (b[o + 24] - 1) * b[o + 15];
     zmin = Math.min(zmin, z0, z1); zmax = Math.max(zmax, z0, z1);
   }
   return { tours: sortie.buf.subarray(0, sortie.n * TAILLE_TOUR), nTours: sortie.n, nPrims: sortie.nPrims, boite, zmin, zmax, coupe,
-    chemins: gram.chemins ?? [], groupes, copies: completes, groupeDe };
+    chemins: gram.chemins ?? [], groupes, copies: completes, groupeDe, boitesGroupes };
 }
 
 // Toutes les tours, copies comprises : la tour (Float32Array) avec sa matrice M remplacée par C·M (pour les essais).

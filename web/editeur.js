@@ -6,7 +6,7 @@ import { lisValeur, ecrisValeur } from './valeurs.js';
 import { FORMES, NOMS_FORMES, placementsSommets, nouvelleTour, nouvelleSuite, couronne, utilisations, changeType,
   FORMES_PETALES, NOMS_COUCHES, nouvelleCouche, PETALE_SVG } from './modele.js';
 import { hsbVersRgb } from './rendu_gl.js';
-import { PAPIERS_PEINTS } from './symetries.js';
+import { PAPIERS_PEINTS, tuileDuPavage } from './symetries.js';
 
 function h(tag, attrs = {}, ...enfants) {
   const e = document.createElement(tag);
@@ -235,6 +235,8 @@ export class Editeur {
       this.champ('colonnes', P, 'colonnes', { min: 1, max: 16, entier: true, borne: [1, 60] }),
       this.champ('lignes', P, 'lignes', { min: 1, max: 16, entier: true, borne: [1, 60] }),
       this.caseACocher('médaillons identiques (vraie symétrie)', P, 'identiques'),
+      this.caseACocher('tuile périodique (un motif à répéter sans couture)', P, 'tuile'),
+      ...(P.tuile && !tuileDuPavage(P) ? [h('p', { class: 'aide' }, 'Un réseau oblique n\'a pas de tuile rectangulaire (sauf à 90°).')] : []),
     ] : T.disposition === 'libre' ? [
       this.champ('médaillons', L, 'nombre', { min: 1, max: 60, entier: true, borne: [0, 400] }),
       this.champ('taille mini', L, 'tailleMin', { min: 0.1, max: 3, pas: 0.01, borne: [0.01, 100] }),

@@ -45,3 +45,29 @@ test('p3m1 et p31m : les centres d\'ordre 3 sur les miroirs, ou non', () => {
   });
   assert.ok(surUnMiroir('p3m1')); assert.ok(!surUnMiroir('p31m'));
 });
+
+test('tuile périodique : le motif décalé d\'une période retombe sur lui-même ; pas de tuile pour un réseau oblique', async () => {
+  const { tuileDuPavage } = await import('../web/symetries.js');
+  const { OEUVRES, compile } = await import('../web/modele.js');
+  const { developpePourImage, graineDeTexte, deroule } = await import('../web/moteur.js');
+  assert.equal(tuileDuPavage({ groupe: 'p2', a: 1, b: 1, angle: 70 }), null);
+  assert.deepEqual(tuileDuPavage({ groupe: 'p2', a: 1, b: 0.8, angle: 90 }), { largeur: 1, hauteur: 0.8 });
+  for (const groupe of ['p4g', 'p6m', 'cmm', 'pg']) {
+    const m = structuredClone(OEUVRES['3174']);
+    m.medaillon.echelle = 0.4;
+    m.tableau.disposition = 'pavage';
+    m.tableau.pavage = { groupe, a: 1, b: 0.8, angle: 70, colonnes: 3, lignes: 3, identiques: true, tuile: true };
+    const g = compile(m), t = tuileDuPavage(m.tableau.pavage);
+    assert.deepEqual(g.cadre, [-t.largeur / 2, -t.hauteur / 2, t.largeur / 2, t.hauteur / 2], groupe);
+    const r = developpePourImage(g, { graine: graineDeTexte('t'), largeur: 200, hauteur: Math.round(200 * g.format) });
+    const centres = deroule(r).filter(x => x[24] > 1).map(x => [x[4], x[5]]);
+    const cle = ([x, y]) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
+    const ensemble = new Set(centres.map(cle));
+    // toute tour dont le centre est dans la tuile a sa sœur une période plus loin (dans les deux directions)
+    const dedans = centres.filter(([x, y]) => Math.abs(x) < t.largeur / 2 && Math.abs(y) < t.hauteur / 2);
+    assert.ok(dedans.length > 10, groupe);
+    for (const [x, y] of dedans) {
+      assert.ok(ensemble.has(cle([x + t.largeur, y])) && ensemble.has(cle([x, y + t.hauteur])), `${groupe} : (${x}, ${y}) sans sa sœur`);
+    }
+  }
+});
