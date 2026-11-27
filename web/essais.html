@@ -213,6 +213,11 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   verifie('graphe : annuler', mod.graphe.noeuds[idTr].reglages.x === xAvant);
   en.retablit();
   verifie('graphe : rétablir', JSON.stringify(mod.graphe.noeuds[idTr].reglages.x) === '{"hasard":[0.1,0.3]}');
+  // les champs du panneau de réglages ne dépassent pas de la colonne
+  panneau.style.cssText = 'width:400px';
+  en.selectionne(idTr);
+  const debordent = [...panneau.querySelectorAll('.champ')].filter(c => c.getBoundingClientRect().right > panneau.getBoundingClientRect().right + 0.5);
+  verifie('graphe : les champs du panneau restent dans la colonne', panneau.querySelectorAll('.champ').length > 5 && !debordent.length);
   en.selectionne(idForme); en.supprime(idForme);
   verifie('graphe : supprimer une boîte et ses liens', !mod.graphe.noeuds[idForme] && !mod.graphe.liens.some(l => l.de === idForme));
   let rg;

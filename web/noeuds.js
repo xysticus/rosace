@@ -486,7 +486,8 @@ export class EditeurNoeuds {
       el('div', { class: 'entete' }, el('strong', {}, BOITES[n.type].titre), el('span', { class: 'proba' }, id),
         id !== this.G.sortie ? el('button', { type: 'button', class: 'discret', onclick: () => this.supprime(id) }, 'supprimer') : null,
         n.type === 'groupe' ? el('button', { type: 'button', class: 'discret', onclick: () => this.entreDans(id) }, 'entrer dans le groupe') : null),
-      ...this.champsBoite(id, n)));
+      // dans un bloc : posés directement dans le panneau, les champs (largeur 100 %) recevraient aussi sa marge et dépasseraient
+      el('div', {}, ...this.champsBoite(id, n))));
   }
 
   // Les réglages d'une boîte, avec les champs des panneaux (curseur et valeur).
