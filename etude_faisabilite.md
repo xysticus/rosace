@@ -158,7 +158,8 @@ Ce qui est acquis :
   même structure à toutes les résolutions (vérifié par un test), et le cadrage se calcule par une passe grossière avant la
   passe fine.
 
-Reste à mesurer : **le téléphone** (la page publiée le permet).
+**Téléphone : validé** (2026-11-27). Sur le téléphone de l'auteur, tout fonctionne et le rendu est immédiat, 3189 compris : l'allègement
+des appels de dessin pour les transparences n'est pas nécessaire pour l'instant.
 
 Écarts connus avec Context Free, sans effet visible jusqu'ici : CFDG développe d'abord les formes les plus grandes, donc
 à z égal ses petites formes passent devant les grandes ; ici, l'ordre de création suit l'ordre d'écriture, en profondeur.
