@@ -155,8 +155,10 @@ export class EditeurNoeuds {
       el('button', { type: 'button', title: 'Tout voir', onclick: () => { this.cadre(); this.appliqueVue(); } }, '⤢'),
       el('button', { type: 'button', title: 'Ranger les boîtes en colonnes, de gauche à droite jusqu\'à la sortie',
         onclick: () => { range(this.G); this.modifie(); this.cadre(); this.appliqueVue(); } }, 'Réorganiser'),
+      el('button', { type: 'button', title: 'Couper les boîtes choisies (Ctrl+X)', onclick: () => this.coupe() }, '✂'),
       el('button', { type: 'button', title: 'Copier les boîtes choisies (Ctrl+C)', onclick: () => this.copie() }, 'Copier'),
       el('button', { type: 'button', title: 'Coller (Ctrl+V), aussi dans un autre tableau ; Ctrl+D : dupliquer', onclick: () => this.colle() }, 'Coller'),
+      el('button', { type: 'button', title: 'Supprimer les boîtes choisies (Suppr)', onclick: () => this.supprimeChoix() }, '🗑'),
       el('button', { type: 'button', title: 'Mettre les boîtes choisies dans un groupe (Ctrl+G)', onclick: () => this.grouper() }, 'Grouper'),
       el('button', { type: 'button', title: 'Remettre les boîtes du groupe choisi dans le graphe (Ctrl+Alt+G)', onclick: () => this.degrouper() }, 'Dégrouper'),
       this.fil);
@@ -195,7 +197,9 @@ export class EditeurNoeuds {
         return;
       }
       const r = z.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-      const f = Math.exp(-e.deltaY * 0.0015), nz = Math.min(2.5, Math.max(0.2, this.vue.z * f));
+      // en pixels : Firefox compte souvent la molette en lignes (3 par cran), parfois en pages ; un cran ≈ 100 px ≈ 20 % de zoom
+      const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 600 : 1);
+      const f = Math.exp(-Math.max(-300, Math.min(300, dy)) * 0.0022), nz = Math.min(2.5, Math.max(0.2, this.vue.z * f));
       this.vue.x = px - (px - this.vue.x) * (nz / this.vue.z);
       this.vue.y = py - (py - this.vue.y) * (nz / this.vue.z);
       this.vue.z = nz;
@@ -210,6 +214,7 @@ export class EditeurNoeuds {
       else if ((e.key === 'Delete' || e.key === 'Backspace') && !saisie && this.choix.size) { e.preventDefault(); this.supprimeChoix(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g' && !saisie) { e.preventDefault(); e.altKey ? this.degrouper() : this.grouper(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !saisie && this.choix.size) { e.preventDefault(); this.copie(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x' && !saisie && this.choix.size) { e.preventDefault(); this.coupe(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && !saisie) { e.preventDefault(); this.colle(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && !saisie && this.choix.size) { e.preventDefault(); this.copie(false); this.colle(); }
     });
@@ -508,7 +513,18 @@ export class EditeurNoeuds {
     const rang = G.liens.filter(l => l.vers === vers && l.entree === entree).length;
     G.liens.push({ de, vers, entree, rang });
     if (G.noeuds[vers].type === 'hasard') this.ajustePoids(vers);
+    // relier un motif à une Grille, une Composition libre ou un Pavage (tableau) : elle devient la sortie du tableau
+    if (this.pile.length === 1 && SORTIES.includes(G.noeuds[vers].type) && entree === 'medaillon' && G.sortie !== vers) {
+      G.sortie = vers;
+      this.signale(vers, 'cette boîte est maintenant la sortie du tableau ; l\'ancienne peut être supprimée');
+    }
     this.modifie();
+  }
+
+  // Une autre boîte qui peut servir de sortie au tableau (Grille, Composition libre, Pavage), hors des boîtes `exclues`.
+  autreSortie(exclues = new Set()) {
+    if (this.pile.length !== 1) return null; // dans un groupe, la sortie est la boîte qui sort du groupe
+    return Object.keys(this.G.noeuds).find(k => k !== this.G.sortie && !exclues.has(k) && SORTIES.includes(this.G.noeuds[k].type)) ?? null;
   }
 
   enAmont(id, vus = new Set()) {
@@ -599,9 +615,21 @@ export class EditeurNoeuds {
     this.modifie();
   }
 
+  // Couper : copier puis supprimer les boîtes copiées (les boîtes de sortie ne se copient pas : elles restent)
+  coupe() {
+    if (!this.choix.size) { this.signale(null, 'choisir d\'abord des boîtes'); return; }
+    this.copie();
+    for (const k of [...this.choix]) if (BOITES[this.G.noeuds[k]?.type]?.sortie === null) this.choix.delete(k);
+    if (this.choix.size) this.supprimeChoix();
+  }
+
   supprimeChoix() {
-    const ids = [...this.choix].filter(k => k !== this.G.sortie);
-    if (!ids.length) { this.signale(null, 'la boîte de sortie ne se supprime pas'); return; }
+    if (!this.choix.size) { this.signale(null, 'choisir d\'abord des boîtes (clic, Maj+clic ou Maj+tirer un rectangle)'); return; }
+    const garderSortie = this.choix.has(this.G.sortie) && !this.autreSortie(this.choix);
+    const ids = [...this.choix].filter(k => !(garderSortie && k === this.G.sortie));
+    if (!ids.length) { this.signale(null, 'la boîte de sortie ne se supprime pas (ajouter d\'abord une autre Grille, Composition libre ou Pavage)'); return; }
+    // la sortie en dernier : une boîte restante prend le relais
+    ids.sort((a, b) => (a === this.G.sortie) - (b === this.G.sortie));
     for (const id of ids) this.supprime(id, false);
     this.choix.clear(); this.selection = null;
     this.modifie();
@@ -635,7 +663,11 @@ export class EditeurNoeuds {
 
   supprime(id, enregistre = true) {
     const G = this.G;
-    if (id === G.sortie) { this.signale(id, 'la boîte de sortie ne se supprime pas'); return; }
+    if (id === G.sortie) {
+      const autre = this.autreSortie(new Set([id]));
+      if (!autre) { this.signale(id, 'la boîte de sortie ne se supprime pas (ajouter d\'abord une autre Grille, Composition libre ou Pavage)'); return; }
+      G.sortie = autre; // une autre boîte de tableau prend le relais
+    }
     delete G.noeuds[id];
     G.liens = G.liens.filter(l => l.de !== id && l.vers !== id);
     for (const n of Object.values(G.noeuds)) if (n.type === 'suite' && n.reglages.recursion === id) n.reglages.recursion = null;
@@ -725,7 +757,7 @@ export class EditeurNoeuds {
     this.panneau.replaceChildren(el('div', { class: 'panneau ouvert-noeuds' },
       avecApercu ? el('figure', { class: 'cadre-apercu' }, this.toileApercu, this.texteApercu) : null,
       el('div', { class: 'entete' }, el('strong', {}, BOITES[n.type].titre), el('span', { class: 'proba' }, id),
-        id !== this.G.sortie ? el('button', { type: 'button', class: 'discret', onclick: () => this.supprime(id) }, 'supprimer') : null,
+        id !== this.G.sortie || this.autreSortie(new Set([id])) ? el('button', { type: 'button', class: 'discret', onclick: () => this.supprime(id) }, 'supprimer') : null,
         n.type === 'groupe' ? el('button', { type: 'button', class: 'discret', onclick: () => this.entreDans(id) }, 'entrer dans le groupe') : null),
       // dans un bloc : posés directement dans le panneau, les champs (largeur 100 %) recevraient aussi sa marge et dépasseraient
       el('div', {}, ...this.champsBoite(id, n))));

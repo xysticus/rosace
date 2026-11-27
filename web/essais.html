@@ -262,6 +262,26 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   try { compileTableau(mod); } catch (e) { if (e instanceof ErreurGraphe) en.erreur(e); }
   en.dessine();
   verifie('graphe : la boîte fautive est signalée', zone.querySelector(`.noeud[data-noeud="${idMed}"]`).classList.contains('fautif'));
+  // changer de sortie : relier le médaillon à une nouvelle Grille en fait la sortie ; l'ancienne se supprime
+  {
+    const ms = structuredClone(EXEMPLES_NOEUDS.succulentesNoeuds), GS = ms.graphe;
+    en.affiche(ms);
+    const ancienne = GS.sortie, idM = Object.keys(GS.noeuds).find(k => GS.noeuds[k].type === 'medaillon');
+    en.ajoute('grille');
+    const nouvelle = en.selection;
+    en.relie(idM, nouvelle, 'medaillon');
+    verifie('graphe : relier une Grille en fait la sortie', GS.sortie === nouvelle);
+    en.selectionne(ancienne); en.supprimeChoix();
+    verifie('graphe : l\'ancienne sortie se supprime', !GS.noeuds[ancienne] && GS.sortie === nouvelle);
+    en.selectionne(nouvelle); en.supprimeChoix();
+    verifie('graphe : la dernière sortie reste', GS.noeuds[nouvelle] && GS.sortie === nouvelle);
+    // couper : la boîte part, et se recolle
+    const idCh = Object.keys(GS.noeuds).find(k => GS.noeuds[k].type === 'chemin'), n0 = Object.keys(GS.noeuds).length;
+    en.selectionne(idCh); en.coupe();
+    verifie('graphe : couper', !GS.noeuds[idCh] && Object.keys(GS.noeuds).length === n0 - 1);
+    en.colle();
+    verifie('graphe : coller après couper', Object.keys(GS.noeuds).length === n0 && Object.values(GS.noeuds).some(n => n.type === 'chemin'));
+  }
   // groupe : entrer, sortir
   const mf = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds);
   en.affiche(mf);
