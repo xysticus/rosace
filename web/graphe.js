@@ -21,7 +21,7 @@ export const BOITES = {
   tour: { titre: 'Tour', famille: 'sources', entrees: {}, sortie: 'motif',
     reglages: { forme: 'TRIANGLE', taille: 1, raison: 0.99, z: 1, h: 0, sat: 0, b: 0.03, a: 0 } },
   transformer: { titre: 'Transformer', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
-    reglages: { x: 0, y: 0, r: 0, s: 1, sy: null, z: 0, h: 0, sat: 0, b: 0, a: 0 } },
+    reglages: { x: 0, y: 0, r: 0, s: 1, sy: null, z: 0, h: 0, sat: 0, b: 0, a: 0, absolu: false } },
   cercle: { titre: 'Répéter en cercle', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { nombre: 6, pas: 60, decalage: 0, identiques: false } },
   ligne: { titre: 'Répéter en ligne', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
@@ -156,7 +156,11 @@ function versionsMedaillon(G, id, ctx) {
       s: valeur(G, id, 'echelle', ctx, version), r: { var: 'rotation' },
       h: c.h, sat: c.sat, b: c.b, a: c.a === undefined || c.a === 1 ? 0 : (typeof c.a === 'number' ? c.a - 1 : { plus: [c.a, -1] }),
     });
-    version.appels = appelsDe(G, arrivees(G, id).motif[0].de, ctx, version).map(ap => enveloppe(ap, exterieur));
+    // un motif en couleur absolue (Transformer « couleur absolue ») ne reçoit pas la couleur du médaillon : elle serait remplacée
+    // aussitôt, et la tirer au hasard décalerait les tirages suivants
+    const sansCouleur = Object.fromEntries(Object.entries(exterieur).filter(([k]) => !['h', 'sat', 'b'].includes(k)));
+    version.appels = appelsDe(G, arrivees(G, id).motif[0].de, ctx, version)
+      .map(ap => enveloppe(ap, [].concat(ap.t ?? [], ap.avant ?? []).some(t => t.hx !== undefined) ? sansCouleur : exterieur));
     if (!Object.keys(version.vars).length) delete version.vars;
     return version;
   });
@@ -214,7 +218,9 @@ function appelsDe(G, id, ctx, version) {
       // ordre des clés = ordre des tirages au hasard : échelle puis rotation, comme la version 1 (la transformation, elle, suit
       // toujours l'ordre canonique : translation, rotation, échelle)
       const t = sansZeros({ x: v('x'), y: v('y'), s: R.sy === null || R.sy === undefined ? (v('s') === 1 ? 0 : v('s')) : [v('s'), v('sy')],
-        r: v('r'), z: v('z'), h: v('h'), sat: v('sat'), b: v('b'), a: v('a') });
+        r: v('r'), z: v('z'), ...(R.absolu ? {} : { h: v('h'), sat: v('sat'), b: v('b') }), a: v('a') });
+      // couleur absolue : teinte, saturation et luminosité remplacent celles reçues (au lieu de les faire dériver)
+      if (R.absolu) Object.assign(t, { hx: v('h'), satx: v('sat'), bx: v('b') });
       return entree().map(ap => enveloppe(ap, t));
     }
     case 'miroir': // le motif, puis son reflet par rapport à la droite d'angle `angle`
@@ -305,4 +311,50 @@ function versionsDe(G, id, ctx) {
   const version = {};
   version.appels = appelsDe(G, id, ctx, version);
   return [version];
+}
+
+// --- réorganisation ----------------------------------------------------------------------------------------------------------
+
+// Hauteur estimée d'une boîte (comme noeuds.js la dessine repliée : les entrées et les réglages modifiés).
+export function hauteurBoite(n) {
+  const B = BOITES[n.type];
+  const modifies = Object.entries(n.reglages).filter(([k, v]) =>
+    (v === null || typeof v === 'number' || v?.choix || v?.hasard) && JSON.stringify(v) !== JSON.stringify(B.reglages[k])).length;
+  return 30 + 24 * (Object.keys(B.entrees).length + modifies) + 22;
+}
+
+// Range les boîtes en colonnes : la sortie à droite, chaque boîte à gauche de celles qu'elle alimente (colonne = plus longue
+// distance jusqu'à la sortie), et dans une colonne, chaque boîte à la hauteur moyenne de ses cibles, sans chevauchement.
+// Les groupes sont rangés aussi.
+export function range(G, { dx = 270, ecart = 24 } = {}) {
+  const N = G.noeuds, ids = Object.keys(N);
+  const cibles = {};
+  for (const l of G.liens) (cibles[l.de] ??= []).push(l.vers);
+  const couche = {};
+  const profondeur = id => {
+    if (couche[id] !== undefined) return couche[id];
+    couche[id] = 0; // garde-fou contre une boucle
+    const c = cibles[id] ?? [];
+    return (couche[id] = c.length ? 1 + Math.max(...c.map(profondeur)) : 0);
+  };
+  ids.forEach(profondeur);
+  const max = Math.max(0, ...Object.values(couche));
+  for (let k = 0; k <= max; k++) {
+    const colonne = ids.filter(id => couche[id] === k).map(id => {
+      const c = (cibles[id] ?? []).filter(x => couche[x] < k);
+      const voulu = c.length ? c.reduce((s, x) => s + N[x].y + hauteurBoite(N[x]) / 2, 0) / c.length - hauteurBoite(N[id]) / 2 : 0;
+      return { id, voulu };
+    }).sort((a, b) => a.voulu - b.voulu);
+    let bas = -Infinity;
+    for (const { id, voulu } of colonne) {
+      const y = Math.max(voulu, bas + ecart);
+      N[id].x = (max - k) * dx + 40;
+      N[id].y = Math.round(y);
+      bas = y + hauteurBoite(N[id]);
+    }
+  }
+  const haut = Math.min(...ids.map(id => N[id].y));
+  for (const id of ids) N[id].y += 60 - haut;
+  for (const n of Object.values(N)) if (n.type === 'groupe' && n.reglages.graphe) range(n.reglages.graphe, { dx, ecart });
+  return G;
 }

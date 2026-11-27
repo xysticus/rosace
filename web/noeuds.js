@@ -4,7 +4,7 @@
 //
 // Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
 
-import { BOITES, OPERATIONS } from './graphe.js';
+import { BOITES, OPERATIONS, range } from './graphe.js';
 import { Editeur } from './editeur.js';
 import { lisValeur } from './valeurs.js';
 import { NOMS_FORMES } from './modele.js';
@@ -135,6 +135,8 @@ export class EditeurNoeuds {
       el('button', { type: 'button', title: 'Annuler (Ctrl+Z)', onclick: () => this.annule() }, '↶'),
       el('button', { type: 'button', title: 'Rétablir (Ctrl+Maj+Z)', onclick: () => this.retablit() }, '↷'),
       el('button', { type: 'button', title: 'Tout voir', onclick: () => { this.cadre(); this.appliqueVue(); } }, '⤢'),
+      el('button', { type: 'button', title: 'Ranger les boîtes en colonnes, de gauche à droite jusqu\'à la sortie',
+        onclick: () => { range(this.G); this.modifie(); this.cadre(); this.appliqueVue(); } }, 'Réorganiser'),
       this.fil);
     this.message = el('div', { class: 'erreur-noeuds' });
     z.append(this.plan, this.barre, this.message);
@@ -507,7 +509,8 @@ export class EditeurNoeuds {
       } else if (cle === 'op') {
         champs.push(o.choix('opération', OPERATIONS.map(x => [x, x]), R, 'op', { structure: true }));
       } else if (typeof v === 'boolean') {
-        champs.push(o.caseACocher({ identiques: 'copies identiques', fige: 'figée (tirée une fois)' }[cle] ?? cle, R, cle));
+        champs.push(o.caseACocher({ identiques: 'copies identiques', fige: 'figée (tirée une fois)',
+          absolu: 'couleur absolue (remplace celle reçue)' }[cle] ?? cle, R, cle));
       } else if (cle === 'couleur' || cle === 'fond') {
         champs.push(el('div', { class: 'sous-titre' }, cle === 'fond' ? 'fond' : 'couleur'), o.couleur(v, { opacite: cle === 'couleur', teinteAleatoire: true }));
       } else if (cle === 'recursion') {

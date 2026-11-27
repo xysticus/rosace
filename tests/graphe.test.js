@@ -187,3 +187,37 @@ test('validation : types, entrées manquantes, boucles, suites hors de leur réc
 
   assert.doesNotThrow(() => valide(fleurSimple()));
 });
+
+// --- « Ouvrir en nœuds » --------------------------------------------------------------------------------------------------
+
+test('ouvrir en nœuds : chaque tableau de la version 1, converti en graphe, donne la même image', async () => {
+  const { enNoeuds } = await import('../web/conversion.js');
+  const { compileTableau } = await import('../web/exemples_noeuds.js');
+  for (const [id, m] of Object.entries({ ...OEUVRES, ...EXEMPLES })) {
+    const g = enNoeuds(m);
+    valide(g.graphe);
+    const a = developpePourImage(compileTableau(g), { graine: graineDeTexte(m.graine), largeur: 400, hauteur: 400 });
+    const b = developpePourImage(compile(m), { graine: graineDeTexte(m.graine), largeur: 400, hauteur: 400 });
+    assert.equal(a.nTours, b.nTours, `${id} : nombre de tours`);
+    // 3182 : couronnes fixes en couleur absolue, échelle compensée (même image, arrondis différents) ; les autres : identiques
+    const tolerance = id === '3182' ? 1e-4 : 0;
+    for (let i = 0; i < a.tours.length; i++) {
+      if (Math.abs(a.tours[i] - b.tours[i]) > tolerance * Math.max(1, Math.abs(b.tours[i]))) {
+        assert.fail(`${id} : tour ${Math.floor(i / TAILLE_TOUR)}, champ ${i % TAILLE_TOUR} : ${a.tours[i]} ≠ ${b.tours[i]}`);
+      }
+    }
+  }
+});
+
+test('réorganisation : pas de chevauchement dans une colonne, la sortie à droite', async () => {
+  const { enNoeuds } = await import('../web/conversion.js');
+  const { hauteurBoite } = await import('../web/graphe.js');
+  for (const m of [OEUVRES['3182'], OEUVRES['3189'], EXEMPLES.pierre]) {
+    const G = enNoeuds(m).graphe, N = Object.values(G.noeuds);
+    assert.equal(G.noeuds[G.sortie].x, Math.max(...N.map(n => n.x)));
+    for (const a of N) for (const b of N) {
+      if (a === b || a.x !== b.x) continue;
+      assert.ok(a.y + hauteurBoite(a) <= b.y || b.y + hauteurBoite(b) <= a.y, 'deux boîtes se chevauchent');
+    }
+  }
+});

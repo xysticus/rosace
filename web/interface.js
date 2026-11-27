@@ -8,6 +8,7 @@ import { OEUVRES, EXEMPLES, copie } from './modele.js';
 import { EXEMPLES_NOEUDS, compileTableau, formatDuTableau } from './exemples_noeuds.js';
 import { ErreurGraphe } from './graphe.js';
 import { EditeurNoeuds } from './noeuds.js';
+import { enNoeuds } from './conversion.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
 import { encode, decode } from './partage.js';
@@ -97,6 +98,7 @@ function charge(m, src, graine) {
   if (!image) $('voirOriginal').checked = false;
   $('original').classList.toggle('cache', !$('voirOriginal').checked);
   document.body.classList.toggle('mode-noeuds', !!modele.graphe);
+  $('enNoeuds').classList.toggle('cache', !!modele.graphe);
   if (modele.graphe) editeurNoeuds.affiche(modele); else editeur.affiche(modele);
   galerie.invalide();
   majListe();
@@ -333,6 +335,14 @@ $('png4000').addEventListener('click', () => exportePNG(4000));
 $('pngA4').addEventListener('click', () => exportePNG(3508, 'A4-300dpi'));
 $('pngA3').addEventListener('click', () => exportePNG(4961, 'A3-300dpi'));
 
+// « Ouvrir en nœuds » : le tableau affiché, traduit en graphe (même image) ; il devient un tableau non enregistré
+$('enNoeuds').addEventListener('click', () => {
+  document.querySelector('.menu').open = false;
+  if (modele.graphe) return;
+  charge(enNoeuds(modele), null);
+  message('Le tableau est maintenant un graphe de boîtes (même image). « Enregistrer » pour le garder.');
+});
+
 $('exporter').addEventListener('click', () => {
   telecharge(new Blob([JSON.stringify(modele, null, 1)], { type: 'application/json' }), `${nomFichier()}.rosace.json`);
 });
@@ -368,3 +378,4 @@ addEventListener('resize', () => { clearTimeout(attenteTaille); attenteTaille = 
 remplisListe();
 await litAdresse(); // attendre ici retarde l'événement load : utile aux captures d'écran (?capture)
 if (location.search.includes('galerie')) await galerie.ouvre(); // ?galerie : ouverte dès le chargement
+if (location.search.includes('ennoeuds')) $('enNoeuds').click(); // ?ennoeuds : convertir dès le chargement (essais)
