@@ -242,6 +242,42 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   verifie('graphe : entrer dans un groupe', zone.querySelectorAll('.noeud').length === 7 && zone.querySelectorAll('.fil-ariane button').length === 2);
   en.sortDe(0);
   verifie('graphe : revenir au médaillon', zone.querySelectorAll('.noeud').length === Object.keys(mf.graphe.noeuds).length);
+  // sélection multiple, grouper, dégrouper
+  const mg2 = structuredClone(EXEMPLES_NOEUDS.fleurNoeuds), G2 = mg2.graphe;
+  en.affiche(mg2);
+  en.vue = { x: 0, y: 0, z: 0.5 }; en.dessine(); en.dessineLiens();
+  const parType = t => Object.keys(G2.noeuds).filter(k => G2.noeuds[k].type === t);
+  const [tAnneau] = Object.keys(G2.noeuds).filter(k => G2.noeuds[k].type === 'tour' && G2.noeuds[k].reglages.forme === 'ANNEAU');
+  const trAnneau = G2.liens.find(l => l.de === tAnneau).vers;
+  const entete = id => zone.querySelector(`.noeud[data-noeud="${id}"] .entete-noeud`);
+  entete(tAnneau).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, ...centre(entete(tAnneau)) }));
+  entete(tAnneau).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2 }));
+  entete(trAnneau).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, shiftKey: true, ...centre(entete(trAnneau)) }));
+  verifie('graphe : Maj+clic ajoute au choix', en.choix.size === 2 && zone.querySelectorAll('.noeud.choisi').length === 2);
+  [...zone.querySelectorAll('.barre-noeuds button')].find(b => b.textContent === 'Grouper').click();
+  const gid2 = Object.keys(G2.noeuds).find(k => G2.noeuds[k].type === 'groupe');
+  verifie('graphe : grouper', gid2 && Object.keys(G2.noeuds[gid2].reglages.graphe.noeuds).length === 2 && !G2.noeuds[tAnneau]);
+  let rgr; try { rgr = developpePourImage(compileTableau(mg2), { graine: 1, largeur: 200, hauteur: 200 }); } catch (e) { lignes.push(String(e)); }
+  verifie('graphe : le graphe groupé se développe', rgr && rgr.nTours > 0);
+  // la couronne et le cœur alimentent tous deux l'Empiler : deux sorties, refusé
+  const coeurTr = G2.liens.find(l => l.de === Object.keys(G2.noeuds).find(k => G2.noeuds[k].type === 'tour' && G2.noeuds[k].reglages.forme === 'CIRCLE')).vers;
+  en.selectionne(parType('cercle')[0]); en.selectionne(coeurTr, true);
+  [...zone.querySelectorAll('.barre-noeuds button')].find(b => b.textContent === 'Grouper').click();
+  verifie('graphe : un regroupement impossible est refusé avec un message', parType('groupe').length === 1 && /impossible de grouper/.test(zone.querySelector('.erreur-noeuds').textContent));
+  en.selectionne(gid2);
+  [...zone.querySelectorAll('.barre-noeuds button')].find(b => b.textContent === 'Dégrouper').click();
+  verifie('graphe : dégrouper', !G2.noeuds[gid2] && parType('tour').length === 3 && en.choix.size === 2);
+  // rectangle (Maj + tirer sur le fond) autour de toute la zone : toutes les boîtes visibles
+  const rz = zone.getBoundingClientRect();
+  zone.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 3, shiftKey: true, clientX: rz.left + 2, clientY: rz.top + 2 }));
+  zone.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 3, clientX: rz.right - 2, clientY: rz.bottom - 2 }));
+  zone.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3, clientX: rz.right - 2, clientY: rz.bottom - 2 }));
+  verifie('graphe : rectangle de sélection', en.choix.size >= 8);
+  const choisies = [...en.choix];
+  en.supprimeChoix();
+  verifie('graphe : supprimer le choix (sauf la sortie)',
+    choisies.length >= 8 && choisies.filter(k => k !== G2.sortie).every(k => !G2.noeuds[k]) && !!G2.noeuds[G2.sortie]);
+
   // boîtes fournies : la Rosace d'un tableau converti se règle avec les panneaux des rosaces
   const { enNoeuds } = await import('./conversion.js');
   const mp = enNoeuds(EXEMPLES.pierre);

@@ -358,3 +358,82 @@ export function range(G, { dx = 270, ecart = 24 } = {}) {
   for (const n of Object.values(N)) if (n.type === 'groupe' && n.reglages.graphe) range(n.reglages.graphe, { dx, ecart });
   return G;
 }
+
+// --- grouper, dégrouper ---------------------------------------------------------------------------------------------------
+
+export function nouvelId(G) {
+  let k = 0;
+  while (`n${k}` in G.noeuds) k++;
+  return `n${k}`;
+}
+
+// Met les boîtes `ids` dans un groupe ; renvoie l'identifiant du groupe. Les boîtes qui n'alimentent que la sélection y entrent
+// aussi. Refusé (Error) si le groupe recevrait un lien de l'extérieur (un groupe n'a pas d'entrées), s'il a plusieurs sorties,
+// ou s'il coupe une récursion de ses Suites.
+export function grouperBoites(G, ids, nom = 'groupe') {
+  const S = new Set(ids), titre = id => BOITES[G.noeuds[id].type].titre;
+  if (!S.size) throw new Error('aucune boîte choisie');
+  for (const id of S) {
+    if (!['motif', 'nombre'].includes(BOITES[G.noeuds[id].type].sortie)) throw new Error(`${titre(id)} ne peut pas aller dans un groupe`);
+  }
+  for (let ajoute = true; ajoute;) { // les sources qui n'alimentent que la sélection
+    ajoute = false;
+    for (const l of G.liens) {
+      if (S.has(l.vers) && !S.has(l.de) && G.liens.filter(x => x.de === l.de).every(x => S.has(x.vers))) { S.add(l.de); ajoute = true; }
+    }
+  }
+  const entrant = G.liens.find(l => S.has(l.vers) && !S.has(l.de));
+  if (entrant) throw new Error(`${titre(entrant.vers)} (${entrant.vers}) reçoit un lien de l'extérieur : un groupe n'a pas encore d'entrées`);
+  const sortants = G.liens.filter(l => S.has(l.de) && !S.has(l.vers));
+  const origines = [...new Set(sortants.map(l => l.de))];
+  if (origines.length > 1) throw new Error(`plusieurs boîtes du groupe alimentent l'extérieur (${origines.join(', ')}) : un groupe n'a qu'une sortie`);
+  let sortie = origines[0];
+  if (!sortie) {
+    const finales = [...S].filter(id => !G.liens.some(l => l.de === id && S.has(l.vers)) && BOITES[G.noeuds[id].type].sortie === 'motif');
+    if (finales.length !== 1) throw new Error('le groupe doit avoir une seule boîte finale de motif');
+    sortie = finales[0];
+  }
+  if (BOITES[G.noeuds[sortie].type].sortie !== 'motif') throw new Error('la sortie d\'un groupe doit être un motif');
+  for (const id of S) {
+    const n = G.noeuds[id];
+    if (n.type === 'suite' && !S.has(n.reglages.recursion)) throw new Error(`la Suite ${id} serait séparée de sa Récursion`);
+    if (n.type === 'recursion') {
+      for (const [k, m] of Object.entries(G.noeuds)) {
+        if (m.type === 'suite' && m.reglages.recursion === id && !S.has(k)) throw new Error(`la Récursion ${id} serait séparée de sa Suite ${k}`);
+      }
+    }
+  }
+  const membres = [...S].map(id => G.noeuds[id]);
+  const x0 = Math.min(...membres.map(n => n.x)), y0 = Math.min(...membres.map(n => n.y));
+  const noeuds = Object.fromEntries([...S].map(id => [id, { ...G.noeuds[id], x: G.noeuds[id].x - x0 + 40, y: G.noeuds[id].y - y0 + 60 }]));
+  const gid = nouvelId(G);
+  G.noeuds[gid] = {
+    type: 'groupe', x: Math.round(G.noeuds[sortie].x), y: Math.round(G.noeuds[sortie].y),
+    reglages: { nom, graphe: { noeuds, liens: G.liens.filter(l => S.has(l.de) && S.has(l.vers)), sortie } },
+  };
+  for (const id of S) delete G.noeuds[id];
+  G.liens = G.liens.filter(l => !S.has(l.de) && !S.has(l.vers)).concat(sortants.map(l => ({ ...l, de: gid })));
+  return gid;
+}
+
+// Remet les boîtes d'un groupe dans le graphe (identifiants renouvelés) ; renvoie leurs identifiants.
+export function degrouperBoite(G, gid) {
+  const groupe = G.noeuds[gid], g = groupe.reglages.graphe, nouveaux = {};
+  for (const id of Object.keys(g.noeuds)) {
+    const k = nouvelId(G);
+    nouveaux[id] = k;
+    G.noeuds[k] = structuredClone(g.noeuds[id]); // réserve l'identifiant tout de suite
+  }
+  const x0 = Math.min(...Object.values(g.noeuds).map(n => n.x)), y0 = Math.min(...Object.values(g.noeuds).map(n => n.y));
+  for (const [id, k] of Object.entries(nouveaux)) {
+    const n = G.noeuds[k];
+    n.x = groupe.x + n.x - x0 - 300; n.y = groupe.y + n.y - y0;
+    if (n.type === 'suite') n.reglages.recursion = nouveaux[n.reglages.recursion] ?? n.reglages.recursion;
+    void id;
+  }
+  const sortie = nouveaux[g.sortie];
+  delete G.noeuds[gid];
+  G.liens = G.liens.map(l => (l.de === gid ? { ...l, de: sortie } : l)).filter(l => l.vers !== gid)
+    .concat(g.liens.map(l => ({ ...l, de: nouveaux[l.de], vers: nouveaux[l.vers] })));
+  return Object.values(nouveaux);
+}

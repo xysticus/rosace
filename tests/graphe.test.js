@@ -221,3 +221,40 @@ test('réorganisation : pas de chevauchement dans une colonne, la sortie à droi
     }
   }
 });
+
+// --- grouper, dégrouper ----------------------------------------------------------------------------------------------------
+
+test('grouper puis dégrouper : graphe valide, même dessin (au hasard près)', async () => {
+  const { grouperBoites, degrouperBoite } = await import('../web/graphe.js');
+  const G = fleurSimple({ fige: null });
+  const tr = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'cercle');
+  const nTours = g => developpePourImage(compileGraphe(g), { graine: 1, largeur: 300, hauteur: 300 }).nTours;
+  const avant = nTours(G), nb = Object.keys(G.noeuds).length;
+  const gid = grouperBoites(G, [tr], 'couronne');
+  valide(G);
+  // la couronne entraîne le Transformer et la Tour qui n'alimentent qu'elle : 3 boîtes en une
+  assert.equal(Object.keys(G.noeuds).length, nb - 2);
+  assert.equal(Object.keys(G.noeuds[gid].reglages.graphe.noeuds).length, 3);
+  assert.equal(nTours(G), avant);
+  degrouperBoite(G, gid);
+  valide(G);
+  assert.equal(Object.keys(G.noeuds).length, nb);
+  assert.equal(nTours(G), avant);
+});
+
+test('grouper : refus d\'une entrée extérieure, de deux sorties, d\'une récursion coupée', async () => {
+  const { grouperBoites } = await import('../web/graphe.js');
+  const { EXEMPLES_NOEUDS } = await import('../web/exemples_noeuds.js');
+  let G = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds.graphe);
+  const type = t => Object.keys(G.noeuds).filter(k => G.noeuds[k].type === t);
+  assert.throws(() => grouperBoites(G, [type('cercle')[0]]), /reçoit un lien de l'extérieur/); // le groupe « sommets » alimente aussi d'autres couronnes
+  assert.throws(() => grouperBoites(G, type('transformer').slice(0, 2)), /reçoit un lien|plusieurs boîtes/);
+  assert.throws(() => grouperBoites(G, type('suite')), /séparée de sa Récursion/);
+  G = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds.graphe);
+  const tout = Object.keys(G.noeuds).filter(k => !['medaillon', 'grille'].includes(G.noeuds[k].type));
+  const gid = grouperBoites(G, tout, 'flocon');
+  valide(G);
+  assert.equal(Object.keys(G.noeuds).length, 3); // le groupe, le médaillon, la grille
+  assert.ok(developpePourImage(compileGraphe(G), { graine: 1, largeur: 300, hauteur: 300 }).nTours > 1000);
+  void gid;
+});

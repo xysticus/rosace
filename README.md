@@ -26,7 +26,8 @@ d'un autre projet (polyèdres).
 
 **Graphe de boîtes** (en cours, voir [etude_noeuds.md](etude_noeuds.md)) : un médaillon peut aussi se composer en reliant des
 boîtes, à la manière des Geometry Nodes de Blender (exemples « Fleur (nœuds) » et « Flocons alignés (nœuds) ») ; sur
-ordinateur, le graphe s'édite à gauche de l'image ; sur téléphone, on règle seulement ses boîtes.
+ordinateur, le graphe s'édite à gauche de l'image ; sur téléphone, on règle seulement ses boîtes. « Ouvrir en nœuds » (menu
+Plus) traduit n'importe quel tableau en graphe, avec la même image.
 
 Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
 (disques, anneaux, pétales pleins ou évidés de cinq formes, perles, satellites qui sont eux-mêmes des rosaces, reliés par des

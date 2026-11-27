@@ -4,7 +4,7 @@
 //
 // Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
 
-import { BOITES, OPERATIONS, range, compileGraphe } from './graphe.js';
+import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite } from './graphe.js';
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
@@ -51,9 +51,13 @@ function sousTitreDe(n) {
     tour: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(), forme: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(),
     calcul: `${R.op}${R.fige ? ', figée' : ''}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
     groupe: `${R.nom} (${Object.keys(R.graphe?.noeuds ?? {}).length} boîtes)`,
+    rosace: R.rosace ?? '', flocon: R.branches ? `${R.branches.bras} bras` : '',
   }[n.type] ?? '';
 }
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Capturer le pointeur (les mouvements hors de l'élément restent à lui) ; sans effet si le navigateur refuse.
+function capture(e, id) { try { e.setPointerCapture(id); } catch { /* pointeur inconnu : on s'en passe */ } }
 
 const fmt = v => (v === null || v === undefined ? '' : typeof v === 'number' ? String(Math.round(v * 1000) / 1000).replace('.', ',')
   : v.choix ? v.choix.join(' ; ').replaceAll('.', ',') : v.hasard ? `${v.hasard[0]} à ${v.hasard[1]}`.replaceAll('.', ',') : '…');
@@ -64,7 +68,8 @@ export class EditeurNoeuds {
     Object.assign(this, { zone, panneau, change });
     this.vue = { x: 0, y: 0, z: 0.8 };
     this.pile = [];           // graphes ouverts (le principal, puis les groupes où l'on est entré)
-    this.selection = null;
+    this.selection = null;      // la boîte réglée dans le panneau
+    this.choix = new Set();     // les boîtes choisies (Maj+clic, rectangle) : déplacer, supprimer, grouper ensemble
     this.historique = []; this.futur = [];
     this.erreurNoeud = null;
     this.deplies = new Set(); // boîtes dont tous les réglages sont montrés
@@ -80,7 +85,7 @@ export class EditeurNoeuds {
   affiche(modele) {
     this.modele = modele;
     this.pile = [modele.graphe];
-    this.selection = null;
+    this.selection = null; this.choix.clear();
     this.historique = [JSON.stringify(modele.graphe)];
     this.futur = [];
     this.cadre();
@@ -117,7 +122,7 @@ export class EditeurNoeuds {
     for (const k of Object.keys(this.modele.graphe)) delete this.modele.graphe[k];
     Object.assign(this.modele.graphe, g);
     this.pile = [this.modele.graphe];
-    this.selection = null;
+    this.selection = null; this.choix.clear();
     this.change();
     this.dessine();
   }
@@ -139,6 +144,8 @@ export class EditeurNoeuds {
       el('button', { type: 'button', title: 'Tout voir', onclick: () => { this.cadre(); this.appliqueVue(); } }, '⤢'),
       el('button', { type: 'button', title: 'Ranger les boîtes en colonnes, de gauche à droite jusqu\'à la sortie',
         onclick: () => { range(this.G); this.modifie(); this.cadre(); this.appliqueVue(); } }, 'Réorganiser'),
+      el('button', { type: 'button', title: 'Mettre les boîtes choisies dans un groupe (Ctrl+G)', onclick: () => this.grouper() }, 'Grouper'),
+      el('button', { type: 'button', title: 'Remettre les boîtes du groupe choisi dans le graphe (Ctrl+Alt+G)', onclick: () => this.degrouper() }, 'Dégrouper'),
       this.fil);
     this.message = el('div', { class: 'erreur-noeuds' });
     z.append(this.plan, this.barre, this.message);
@@ -146,9 +153,10 @@ export class EditeurNoeuds {
     // déplacer le plan
     z.addEventListener('pointerdown', e => {
       if (e.target !== z && e.target !== this.plan && e.target !== this.svg) return;
+      if (e.shiftKey) { this.rectangle(e); return; }
       this.selectionne(null);
       const depart = { x: e.clientX, y: e.clientY, vx: this.vue.x, vy: this.vue.y };
-      z.setPointerCapture(e.pointerId);
+      capture(z, e.pointerId);
       const bouge = ev => { this.vue.x = depart.vx + ev.clientX - depart.x; this.vue.y = depart.vy + ev.clientY - depart.y; this.appliqueVue(); };
       const fin = () => { z.removeEventListener('pointermove', bouge); z.removeEventListener('pointerup', fin); };
       z.addEventListener('pointermove', bouge);
@@ -170,7 +178,8 @@ export class EditeurNoeuds {
       const saisie = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !saisie) { e.preventDefault(); e.shiftKey ? this.retablit() : this.annule(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !saisie) { e.preventDefault(); this.retablit(); }
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && !saisie && this.selection) { e.preventDefault(); this.supprime(this.selection); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !saisie && this.choix.size) { e.preventDefault(); this.supprimeChoix(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g' && !saisie) { e.preventDefault(); e.altKey ? this.degrouper() : this.grouper(); }
     });
   }
 
@@ -256,21 +265,26 @@ export class EditeurNoeuds {
       deplie ? '▴' : `… ${caches} réglage${caches > 1 ? 's' : ''}`));
     }
     const e = el('div', {
-      class: `noeud${this.selection === id ? ' choisi' : ''}${this.erreurNoeud === id ? ' fautif' : ''}${this.G.sortie === id ? ' sortie-graphe' : ''}`,
+      class: `noeud${this.choix.has(id) ? ' choisi' : ''}${this.erreurNoeud === id ? ' fautif' : ''}${this.G.sortie === id ? ' sortie-graphe' : ''}`,
       'data-noeud': id, style: `left:${n.x}px;top:${n.y}px;width:${LARGEUR_BOITE}px`,
     }, entete, ...lignes);
     // déplacer la boîte par son en-tête ; la choisir
     entete.addEventListener('pointerdown', ev => {
       if (ev.target.classList.contains('prise')) return;
       ev.stopPropagation();
-      this.selectionne(id);
-      const depart = { x: ev.clientX, y: ev.clientY, nx: n.x, ny: n.y };
+      if (ev.shiftKey) { this.selectionne(id, true); return; }
+      if (!this.choix.has(id)) this.selectionne(id); else { this.selection = id; this.dessinePanneau(); }
+      // on déplace toutes les boîtes choisies ensemble
+      const groupe = [...this.choix].map(k => ({ k, n: G.noeuds[k], x: G.noeuds[k].x, y: G.noeuds[k].y }));
+      const depart = { x: ev.clientX, y: ev.clientY };
       let bouge = false;
-      entete.setPointerCapture(ev.pointerId);
+      capture(entete, ev.pointerId);
       const suit = m => {
-        n.x = Math.round(depart.nx + (m.clientX - depart.x) / this.vue.z);
-        n.y = Math.round(depart.ny + (m.clientY - depart.y) / this.vue.z);
-        e.style.left = `${n.x}px`; e.style.top = `${n.y}px`;
+        const dx = (m.clientX - depart.x) / this.vue.z, dy = (m.clientY - depart.y) / this.vue.z;
+        for (const g of groupe) {
+          g.n.x = Math.round(g.x + dx); g.n.y = Math.round(g.y + dy);
+          this.elements[g.k].style.left = `${g.n.x}px`; this.elements[g.k].style.top = `${g.n.y}px`;
+        }
         bouge = true;
         this.dessineLiens();
       };
@@ -281,7 +295,7 @@ export class EditeurNoeuds {
       entete.addEventListener('pointermove', suit);
       entete.addEventListener('pointerup', fin);
     });
-    e.addEventListener('pointerdown', ev => { if (!ev.target.closest('.prise, input, button')) this.selectionne(id); });
+    e.addEventListener('pointerdown', ev => { if (!ev.target.closest('.prise, input, button, .entete-noeud')) this.selectionne(id, ev.shiftKey); });
     if (n.type === 'groupe') entete.addEventListener('dblclick', () => this.entreDans(id));
     for (const p of e.querySelectorAll('.prise')) p.addEventListener('pointerdown', ev => this.tireLien(ev, p));
     return e;
@@ -394,21 +408,82 @@ export class EditeurNoeuds {
 
   // --- boîtes -------------------------------------------------------------------------------------------------------------
 
-  selectionne(id) {
-    if (this.selection === id) return;
-    this.selection = id;
-    for (const [k, e] of Object.entries(this.elements ?? {})) e.classList.toggle('choisi', k === id);
+  // Choisir une boîte ; avec `ajoute` (Maj), l'ajouter au choix ou l'en retirer.
+  selectionne(id, ajoute = false) {
+    if (ajoute && id) {
+      if (this.choix.has(id)) { this.choix.delete(id); if (this.selection === id) this.selection = [...this.choix].pop() ?? null; }
+      else { this.choix.add(id); this.selection = id; }
+    } else {
+      if (this.selection === id && this.choix.size <= 1) return;
+      this.choix = new Set(id ? [id] : []);
+      this.selection = id;
+    }
+    for (const [k, e] of Object.entries(this.elements ?? {})) e.classList.toggle('choisi', this.choix.has(k));
     this.dessinePanneau();
   }
 
-  supprime(id) {
+  // Maj + tirer sur le fond : un rectangle choisit les boîtes qu'il touche.
+  rectangle(e) {
+    const rz = this.zone.getBoundingClientRect(), x0 = e.clientX - rz.left, y0 = e.clientY - rz.top;
+    const cadre = el('div', { class: 'rectangle-choix' });
+    this.zone.append(cadre);
+    capture(this.zone, e.pointerId);
+    const suit = m => {
+      const x1 = m.clientX - rz.left, y1 = m.clientY - rz.top;
+      Object.assign(cadre.style, { left: `${Math.min(x0, x1)}px`, top: `${Math.min(y0, y1)}px`, width: `${Math.abs(x1 - x0)}px`, height: `${Math.abs(y1 - y0)}px` });
+    };
+    const fin = m => {
+      this.zone.removeEventListener('pointermove', suit); this.zone.removeEventListener('pointerup', fin);
+      const r = cadre.getBoundingClientRect();
+      cadre.remove();
+      for (const [k, b] of Object.entries(this.elements)) {
+        const rb = b.getBoundingClientRect();
+        if (rb.right > r.left && rb.left < r.right && rb.bottom > r.top && rb.top < r.bottom) this.choix.add(k);
+      }
+      this.selection = [...this.choix].pop() ?? null;
+      for (const [k, b] of Object.entries(this.elements)) b.classList.toggle('choisi', this.choix.has(k));
+      this.dessinePanneau();
+      void m;
+    };
+    this.zone.addEventListener('pointermove', suit);
+    this.zone.addEventListener('pointerup', fin);
+  }
+
+  supprimeChoix() {
+    const ids = [...this.choix].filter(k => k !== this.G.sortie);
+    if (!ids.length) { this.signale(null, 'la boîte de sortie ne se supprime pas'); return; }
+    for (const id of ids) this.supprime(id, false);
+    this.choix.clear(); this.selection = null;
+    this.modifie();
+  }
+
+  grouper() {
+    if (!this.choix.size) { this.signale(null, 'choisir d\'abord des boîtes (Maj+clic, ou Maj+tirer un rectangle)'); return; }
+    try {
+      const gid = grouperBoites(this.G, [...this.choix], 'groupe');
+      this.choix = new Set([gid]); this.selection = gid;
+      this.modifie();
+      this.signale(null, 'groupe créé : double-clic pour y entrer (le style est le même, les tirages au hasard changent)');
+    } catch (e) { this.signale(null, `impossible de grouper : ${e.message}`); }
+  }
+
+  degrouper() {
+    const id = this.selection;
+    if (!id || this.G.noeuds[id]?.type !== 'groupe') { this.signale(null, 'choisir d\'abord un groupe'); return; }
+    const ids = degrouperBoite(this.G, id);
+    this.choix = new Set(ids); this.selection = null;
+    this.modifie();
+  }
+
+  supprime(id, enregistre = true) {
     const G = this.G;
     if (id === G.sortie) { this.signale(id, 'la boîte de sortie ne se supprime pas'); return; }
     delete G.noeuds[id];
     G.liens = G.liens.filter(l => l.de !== id && l.vers !== id);
     for (const n of Object.values(G.noeuds)) if (n.type === 'suite' && n.reglages.recursion === id) n.reglages.recursion = null;
-    this.selection = null;
-    this.modifie();
+    this.choix.delete(id);
+    if (this.selection === id) this.selection = null;
+    if (enregistre) this.modifie();
   }
 
   ajoute(type) {
@@ -425,7 +500,7 @@ export class EditeurNoeuds {
     if (type === 'groupe') {
       G.noeuds[id].reglages.graphe = { noeuds: { n0: { type: 'forme', x: 40, y: 40, reglages: structuredClone(BOITES.forme.reglages) } }, liens: [], sortie: 'n0' };
     }
-    this.selection = id;
+    this.selection = id; this.choix = new Set([id]);
     this.modifie();
   }
 
@@ -447,13 +522,13 @@ export class EditeurNoeuds {
     const n = this.G.noeuds[id];
     n.reglages.graphe.nomGroupe = n.reglages.nom;
     this.pile.push(n.reglages.graphe);
-    this.selection = null;
+    this.selection = null; this.choix.clear();
     this.cadre();
     this.dessine();
   }
   sortDe(i) {
     this.pile.length = i + 1;
-    this.selection = null;
+    this.selection = null; this.choix.clear();
     this.cadre();
     this.dessine();
   }

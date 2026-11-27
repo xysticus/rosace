@@ -223,6 +223,27 @@ Deux exemples : « Fleur (nœuds) » (nombre de pétales figé, pas = 360 / nomb
 (nœuds) » (groupe, récursion à huit versions). Essais dans le navigateur (`essais.html`) : lien tiré par de vrais événements
 de pointeur, refus, valeur modifiée dans une boîte, annuler, rétablir, supprimer, boîte fautive, entrer dans un groupe.
 
+### 9 quater. Étape 3 faite (2026-11-27)
+
+- **« Ouvrir en nœuds »** (menu Plus) : tout tableau des panneaux devient un graphe équivalent (`conversion.js`) : un groupe
+  par motif, une Récursion dont le corps est un Au hasard des versions, les couronnes fixes (Transformer en « couleur
+  absolue », sous la répétition), les boîtes fournies Flocon et Rosace, la palette dans la boîte Médaillon, Grille ou
+  Composition libre. Les neuf tableaux de la version 1 convertis redonnent la même image (testé : bit à bit, et 3182 à
+  l'arrondi près). La boîte Médaillon n'applique plus sa couleur à un motif qui a la sienne en absolu.
+- **Réorganisation automatique** (bouton « Réorganiser », et graphes convertis) : colonnes jusqu'à la sortie, chaque boîte à
+  hauteur de ses cibles, sans chevauchement.
+- **Aperçu de la boîte choisie** : ce qu'elle dessine, seule, en un médaillon ; seules les boîtes en amont (et la récursion
+  d'une Suite) sont gardées, l'aperçu marche même si le reste du graphe est en chantier.
+- **Boîtes fournies réglables** : la Rosace avec les panneaux des rosaces et des reliefs, le Flocon avec ses réglages.
+- **Grouper / dégrouper** (Ctrl+G, Ctrl+Alt+G) : sélection multiple (Maj+clic, Maj+tirer un rectangle), déplacement et
+  suppression d'ensemble ; les boîtes qui n'alimentent que la sélection entrent dans le groupe ; refus motivés (un groupe n'a
+  pas encore d'entrées, une seule sortie, une récursion reste avec ses Suites). Grouper ajoute un niveau à l'arbre des appels :
+  le style est le même, les tirages au hasard changent.
+- Un test de syntaxe de tous les modules (`tests/syntaxe.test.js`) : `node --check` laissait passer une erreur.
+
+Reste (étape 4) : entrées de groupe (paramètres exposés), copier / coller, boîtes Répéter en grille et Placer aux sommets,
+Palette, et le confort au doigt pour régler les boîtes sur téléphone.
+
 ## 10. Conclusion
 
 **Faisable.** Le moteur, le rendu, la graine et tout l'outillage de la version 1 servent tels quels : un graphe de nœuds se
