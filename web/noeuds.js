@@ -42,6 +42,19 @@ const libelle = (type, cle) => (type === 'grille' && cle === 'pas' ? 'pas de la 
   : type === 'calcul' ? cle : reglage(type, cle)?.[0] ?? cle);
 const estValeur = v => v === null || typeof v === 'number' || (v && typeof v === 'object' && (v.choix || v.hasard));
 
+// Une position de boîte qui n'est pas un nombre (fichier abîmé) rendrait la vue invalide : on la remplace, aussi dans les groupes.
+function reparePositions(G) {
+  let k = 0;
+  for (const n of Object.values(G?.noeuds ?? {})) {
+    if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) { // rangées au-dessus du graphe, où elles se voient
+      if (!Number.isFinite(n.x)) n.x = 40 + 220 * (k % 4);
+      if (!Number.isFinite(n.y)) n.y = -300 - 200 * Math.floor(k / 4);
+      k++;
+    }
+    if (n.type === 'groupe') reparePositions(n.reglages.graphe);
+  }
+}
+
 function el(tag, attrs = {}, ...enfants) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -95,11 +108,22 @@ export class EditeurNoeuds {
 
   affiche(modele) {
     this.modele = modele;
+    reparePositions(modele.graphe);
     this.pile = [modele.graphe];
     this.selection = null; this.choix.clear();
     this.historique = [JSON.stringify(modele.graphe)];
     this.futur = [];
+    // zone cachée (graphe masqué) : ses dimensions sont nulles, le cadrage attendra qu'elle se montre
+    this.cadreEnAttente = !this.zone.clientWidth;
     this.cadre();
+    this.dessine();
+  }
+
+  // La zone redevient visible (graphe remontré) : même graphe, même vue et même historique ; recadrer si le tableau a été
+  // ouvert pendant qu'elle était cachée.
+  montre() {
+    if (!this.modele) return;
+    if (this.cadreEnAttente && this.zone.clientWidth) { this.cadre(); this.cadreEnAttente = false; }
     this.dessine();
   }
 
@@ -221,6 +245,7 @@ export class EditeurNoeuds {
   }
 
   appliqueVue() {
+    if (![this.vue.x, this.vue.y, this.vue.z].every(Number.isFinite) || this.vue.z <= 0) this.cadre(); // garde-fou
     this.plan.style.transform = `translate(${this.vue.x}px, ${this.vue.y}px) scale(${this.vue.z})`;
     this.majAscenseurs();
   }

@@ -282,6 +282,19 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
     en.colle();
     verifie('graphe : coller après couper', Object.keys(GS.noeuds).length === n0 && Object.values(GS.noeuds).some(n => n.type === 'chemin'));
   }
+  // un fichier abîmé (position de boîte qui n'est pas un nombre) : réparé à l'affichage, la vue reste valide
+  {
+    const ma = structuredClone(EXEMPLES_NOEUDS.fleurNoeuds), k = Object.keys(ma.graphe.noeuds)[0];
+    ma.graphe.noeuds[k].x = {}; delete ma.graphe.noeuds[k].y;
+    en.affiche(ma); en.dessineLiens();
+    verifie('graphe : positions abîmées réparées', Number.isFinite(ma.graphe.noeuds[k].x) && Number.isFinite(ma.graphe.noeuds[k].y)
+      && [en.vue.x, en.vue.y, en.vue.z].every(Number.isFinite) && ![...zone.querySelectorAll('path.lien')].some(p => /NaN/.test(p.getAttribute('d'))));
+    // remontrer la zone garde la vue et l'historique
+    en.vue = { x: 12, y: 34, z: 0.7 }; en.historique.push('x');
+    en.montre();
+    verifie('graphe : remontrer garde vue et historique', en.vue.x === 12 && en.vue.z === 0.7 && en.historique.at(-1) === 'x');
+    en.historique.pop();
+  }
   // groupe : entrer, sortir
   const mf = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds);
   en.affiche(mf);

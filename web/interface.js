@@ -398,7 +398,7 @@ function masqueGraphe(masque) {
   $('voirGraphe').textContent = masque ? 'Voir le graphe' : 'Masquer le graphe';
   ecrisStockage(CLE_GRAPHE_MASQUE, masque);
   if (!modele) return; // au chargement : le tableau n'est pas encore lu
-  if (!masque && modele.graphe) editeurNoeuds.affiche(modele); // les liens se dessinent sur une zone visible
+  if (!masque && modele.graphe) editeurNoeuds.montre(); // les liens se dessinent sur une zone visible ; vue et historique gardés
   planifie();
 }
 $('voirGraphe').addEventListener('click', () => masqueGraphe(!document.body.classList.contains('graphe-masque')));
