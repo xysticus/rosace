@@ -441,3 +441,20 @@ test('tous les exemples en graphe se compilent et se développent', async () => 
     assert.ok(r.nTours > 0, `${cle} : rien de dessiné`);
   }
 });
+
+test('un Médaillon est un motif : répété en grille dans un autre motif ; un tableau reçoit aussi un motif sans Médaillon', async () => {
+  const { EXEMPLES_NOEUDS, compileTableau } = await import('../web/exemples_noeuds.js');
+  const m = structuredClone(EXEMPLES_NOEUDS.succulentesNoeuds), G = m.graphe;
+  const idMed = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'medaillon');
+  G.noeuds.rep = { type: 'grilleMotif', x: 0, y: 0, reglages: { colonnes: 3, lignes: 3, dx: 2.2, dy: 2.2, centrer: true } };
+  G.noeuds.gr = { type: 'grille', x: 0, y: 0, reglages: { lignes: 1, colonnes: 1, pas: 1, marge: 0.1, format: 1, recadrer: 0, fond: { h: 30, sat: 0.3, b: 0.16 } } };
+  G.liens.push({ de: idMed, vers: 'rep', entree: 'motif', rang: 0 }, { de: 'rep', vers: 'gr', entree: 'medaillon', rang: 0 });
+  G.sortie = 'gr';
+  const r = developpePourImage(compileTableau(m), { graine: 'a', largeur: 300, hauteur: 300 });
+  assert.ok(r.nTours > 0);
+  // un motif sans Médaillon, directement dans la Grille
+  const H = { noeuds: { t: { type: 'tour', x: 0, y: 0, reglages: { ...BOITES.tour.reglages, forme: 'CIRCLE', b: 0.1 } },
+    g: { type: 'grille', x: 0, y: 0, reglages: { ...BOITES.grille.reglages, lignes: 2, colonnes: 2 } } },
+  liens: [{ de: 't', vers: 'g', entree: 'medaillon', rang: 0 }], sortie: 'g' };
+  assert.ok(developpePourImage(compileGraphe(H), { graine: 'a', largeur: 100, hauteur: 100 }).nTours > 0);
+});

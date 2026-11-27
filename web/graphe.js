@@ -17,7 +17,9 @@ import { cheminDepuisSVG, prepareChemin } from './chemins.js';
 import { PAPIERS_PEINTS, FRISES, reseau as reseauDe, operationsParIndice, reglesPavage, cadreTuile } from './symetries.js';
 
 // --- le catalogue ----------------------------------------------------------------------------------------------------------
-// entrees : { nom: type } ; type 'motif', 'motif*' (plusieurs liens), 'medaillon' ; sortie : type de la sortie (ou null).
+// entrees : { nom: type } ; type 'motif', 'motif*' (plusieurs liens), 'motif?' (facultative) ; sortie : type de la sortie (ou null).
+// Un Médaillon est un motif comme un autre (rotation, échelle, couleur de départ ou palette) : il peut aller dans toute entrée de
+// motif, et un tableau peut recevoir n'importe quel motif (sans Médaillon, la couleur part du noir, comme dans Context Free).
 export const BOITES = {
   forme: { titre: 'Forme', famille: 'sources', entrees: {}, sortie: 'motif', reglages: { forme: 'CIRCLE', q: 0.8, alpha: 180 } },
   tour: { titre: 'Tour', famille: 'sources', entrees: {}, sortie: 'motif',
@@ -55,14 +57,14 @@ export const BOITES = {
   nombre: { titre: 'Nombre', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: { valeur: 0, fige: false } },
   calcul: { titre: 'Calcul', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: { op: 'plus', a: 0, b: 0, fige: false } },
   index: { titre: 'Index de copie', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: {} },
-  medaillon: { titre: 'Médaillon', famille: 'sorties', entrees: { motif: 'motif' }, sortie: 'medaillon',
+  medaillon: { titre: 'Médaillon', famille: 'sorties', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { rotation: 0, echelle: 1, couleur: { h: 0, sat: 0, b: 0, a: 1 }, palette: [] } },
-  grille: { titre: 'Grille', famille: 'sorties', entrees: { medaillon: 'medaillon', decor: 'motif?' }, sortie: null,
+  grille: { titre: 'Grille', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
     reglages: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.5, format: 1, recadrer: 0, fond: { h: 0, sat: 0, b: 0 } } },
-  libre: { titre: 'Composition libre', famille: 'sorties', entrees: { medaillon: 'medaillon', decor: 'motif?' }, sortie: null,
+  libre: { titre: 'Composition libre', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
     reglages: { nombre: 16, tailleMin: 0.5, tailleMax: 1.5, largeur: 12, hauteur: 12, ecart: 1.06, rayon: 1, marge: 0.3, format: 1,
       recadrer: 0, fond: { h: 0, sat: 0, b: 0 } } },
-  pavageTableau: { titre: 'Pavage (tableau)', famille: 'sorties', entrees: { medaillon: 'medaillon', decor: 'motif?' }, sortie: null,
+  pavageTableau: { titre: 'Pavage (tableau)', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
     reglages: { groupe: 'p4m', a: 1.2, b: 1.2, angle: 70, colonnes: 5, lignes: 5, identiques: true, tuile: false, marge: 0.2, format: 1, recadrer: 0,
       fond: { h: 0, sat: 0, b: 0 } } },
 };
@@ -169,8 +171,14 @@ export function compileGraphe(G, graine = '') {
   } else {
     regles.START = [{ appels: placementsLibres(T, graine).map(([x, y, s]) => ({ regle: 'medaillon', t: { x, y, s } })) }];
   }
+  // ce que reçoit le tableau : un Médaillon (traduit comme en version 1), ou n'importe quel motif
   const idMed = arrivees(G, G.sortie).medaillon[0].de;
-  regles.medaillon = versionsMedaillon(G, idMed, ctx);
+  if (G.noeuds[idMed].type === 'medaillon') regles.medaillon = versionsMedaillon(G, idMed, ctx);
+  else {
+    const version = {};
+    version.appels = appelsDe(G, idMed, ctx, version);
+    regles.medaillon = [version];
+  }
   // un décor (fond, cadre) : un motif dessiné sous les médaillons, dans les coordonnées du tableau
   const decor = arrivees(G, G.sortie).decor?.[0]?.de;
   if (decor) {
@@ -257,7 +265,7 @@ function appelsDe(G, id, ctx, version) {
       return [{ forme: R.forme, t: {}, ...(R.forme === 'ANNEAU' || R.forme === 'ARC' ? { q: v('q'), alpha: { fois: [Math.PI / 180, v('alpha')] } } : {}) }];
     case 'tour': case 'rosace': case 'flocon': case 'chemin':
       return [{ regle: regleDe(G, id, ctx) }];
-    case 'recursion': case 'hasard':
+    case 'recursion': case 'hasard': case 'medaillon':
       return [transmet({ regle: regleDe(G, id, ctx) }, ctx)];
     case 'groupe': { // les valeurs de ses entrées, calculées ici, deviennent les paramètres de sa règle
       const params = {};
@@ -415,6 +423,9 @@ function regleDe(G, id, ctx) {
       break;
     case 'hasard':
       ctx.regles[nom] = versionsDe(G, id, ctx);
+      break;
+    case 'medaillon': // un Médaillon placé dans un motif (par exemple répété en grille) : une version par couleur de la palette
+      ctx.regles[nom] = versionsMedaillon(G, id, ctx);
       break;
     case 'groupe': { // ses règles intérieures voient ses entrées (et seulement les siennes)
       const sous = { ...R.graphe, prefixe: `${cle}/` }, avant = ctx.transmis;

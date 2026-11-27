@@ -128,7 +128,7 @@ body:not(.mode-noeuds) .noeuds { display: none; }
 svg.liens { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
 .lien { fill: none; stroke-width: 2.5; }
 .lien.provisoire { stroke-dasharray: 6 4; }
-.lien.type-motif { stroke: #2fb6a4; } .lien.type-nombre { stroke: #9aa0a6; } .lien.type-medaillon { stroke: #e0a030; }
+.lien.type-motif { stroke: #2fb6a4; } .lien.type-nombre { stroke: #9aa0a6; }
 .noeud { position: absolute; background: var(--champ); border: 1px solid var(--bord); border-radius: 8px; font-size: 12px;
   box-shadow: 0 2px 8px #0002; user-select: none; }
 .noeud.choisi { outline: 2px solid var(--accent); }
@@ -150,7 +150,7 @@ svg.liens { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overfl
 .prise.sortie { right: -7px; top: 50%; transform: translateY(-50%); }
 .ligne-noeud .prise.entree { left: -7px; top: 50%; transform: translateY(-50%); }
 .prise.multiple { border-radius: 3px; }
-.prise.type-motif { background: #2fb6a4; } .prise.type-nombre { background: #9aa0a6; } .prise.type-medaillon { background: #e0a030; }
+.prise.type-motif { background: #2fb6a4; } .prise.type-nombre { background: #9aa0a6; }
 .prise:hover { outline: 2px solid var(--accent); }
 .barre-noeuds { position: absolute; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 3; }
 .fil-ariane { font-size: 0.9em; display: flex; align-items: center; gap: 4px; }

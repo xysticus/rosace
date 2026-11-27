@@ -328,7 +328,7 @@ export class EditeurNoeuds {
       const n2 = G.liens.filter(l => l.vers === id && l.entree === e).length;
       lignes.push(el('div', { class: 'ligne-noeud' },
         el('span', { class: `prise entree type-${type.replace(/[*?]/, '')}${type.endsWith('*') ? ' multiple' : ''}`, 'data-prise': e, 'data-noeud': id }),
-        el('span', {}, e + (type.endsWith('*') ? ` (${n2})` : type.endsWith('?') ? ' (facultatif)' : ''))));
+        el('span', {}, (e === 'medaillon' ? 'motif' : e) + (type.endsWith('*') ? ` (${n2})` : type.endsWith('?') ? ' (facultatif)' : ''))));
     }
     // les entrées d'un groupe : une prise et une valeur chacune (la valeur réglée ici, ou sa valeur par défaut)
     if (n.type === 'groupe') {
