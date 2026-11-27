@@ -4,7 +4,7 @@
 //
 // Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
 
-import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite } from './graphe.js';
+import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite, parametresDuGroupe } from './graphe.js';
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { Editeur } from './editeur.js';
@@ -26,7 +26,7 @@ const REGLAGES = {
   alpha: ['demi-ouverture (°)', 0, 180], valeur: ['valeur', -2, 2], rotation: ['rotation (°)', 0, 360], echelle: ['échelle', 0.1, 3],
   lignes: ['lignes', 1, 12], colonnes: ['colonnes', 1, 12], marge: ['marge', 0, 3], format: ['hauteur / largeur', 0.25, 4],
   tailleMin: ['taille mini', 0.1, 3], tailleMax: ['taille maxi', 0.1, 3], largeur: ['largeur', 1, 30], hauteur: ['hauteur', 1, 30],
-  ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2],
+  ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
 };
 const ENTIERS = new Set(['nombre', 'lignes', 'colonnes']);
 // le pas de Grille s'appelle aussi « pas »
@@ -51,7 +51,7 @@ function sousTitreDe(n) {
     tour: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(), forme: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(),
     calcul: `${R.op}${R.fige ? ', figée' : ''}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
     groupe: `${R.nom} (${Object.keys(R.graphe?.noeuds ?? {}).length} boîtes)`,
-    rosace: R.rosace ?? '', flocon: R.branches ? `${R.branches.bras} bras` : '',
+    rosace: R.rosace ?? '', flocon: R.branches ? `${R.branches.bras} bras` : '', entreeGroupe: R.nom ?? '',
   }[n.type] ?? '';
 }
 const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -235,6 +235,26 @@ export class EditeurNoeuds {
         el('span', { class: `prise entree type-${type.replace('*', '')}${type.endsWith('*') ? ' multiple' : ''}`, 'data-prise': e, 'data-noeud': id }),
         el('span', {}, e + (type.endsWith('*') ? ` (${n2})` : ''))));
     }
+    // les entrées d'un groupe : une prise et une valeur chacune (la valeur réglée ici, ou sa valeur par défaut)
+    if (n.type === 'groupe') {
+      for (const p of parametresDuGroupe(n)) {
+        const lie = G.liens.some(l => l.vers === id && l.entree === `param:${p.nom}`);
+        const v = R.parametres?.[p.nom];
+        const champ = lie ? el('span', { class: 'valeur-liee' }, 'reliée')
+          : el('input', { class: 'valeur-noeud', value: fmt(v ?? null), placeholder: fmt(p.defaut), title: `entrée du groupe (défaut : ${fmt(p.defaut)})` });
+        if (!lie) champ.addEventListener('change', () => {
+          const val = champ.value.trim() ? lisValeur(champ.value) : null;
+          champ.classList.toggle('invalide', val === undefined);
+          if (val === undefined) return;
+          R.parametres = { ...R.parametres, [p.nom]: val };
+          this.modifie(true);
+          this.dessinePanneau();
+        });
+        lignes.push(el('div', { class: 'ligne-noeud reglage' },
+          el('span', { class: 'prise entree type-nombre', 'data-prise': `param:${p.nom}`, 'data-noeud': id }),
+          el('span', { class: 'cle' }, p.nom), champ));
+      }
+    }
     // les réglages numériques, dans la boîte (avec une prise pour y brancher une valeur), comme dans Blender ; pour rester
     // lisible, seulement ceux qui diffèrent du réglage par défaut ou qui sont reliés, sauf si la boîte est dépliée (« … »)
     const deplie = this.deplies.has(id);
@@ -382,7 +402,7 @@ export class EditeurNoeuds {
   relie(de, vers, entree) {
     const G = this.G;
     const typeSource = BOITES[G.noeuds[de].type].sortie;
-    const attendu = entree.startsWith('reglage:') ? 'nombre' : BOITES[G.noeuds[vers].type].entrees[entree];
+    const attendu = entree.startsWith('reglage:') || entree.startsWith('param:') ? 'nombre' : BOITES[G.noeuds[vers].type].entrees[entree];
     if (de === vers || !attendu || typeSource !== attendu.replace('*', '')) {
       this.signale(vers, `on ne relie pas ${BOITES[G.noeuds[de].type].titre} (${typeSource}) à « ${entree} »`);
       this.dessine();
@@ -662,9 +682,22 @@ export class EditeurNoeuds {
       } else if (cle === 'poids') {
         champs.push(el('div', { class: 'sous-titre' }, 'poids des entrées'));
         R.poids.forEach((_, k) => champs.push(o.champ(`entrée ${k + 1}`, R.poids, k, { min: 0, max: 5, pas: 0.05, borne: [0, 1000] })));
-      } else if (cle === 'nom' && n.type === 'groupe') {
+      } else if (cle === 'parametres') {
+        const params = parametresDuGroupe(n);
+        if (params.length) champs.push(el('div', { class: 'sous-titre' }, 'entrées du groupe'));
+        else champs.push(el('p', { class: 'aide' }, 'Pas d\'entrée : dans le groupe, une boîte « Entrée du groupe » en ajoute une.'));
+        const P = { ...(R.parametres ?? {}) }; // une copie : ne rien créer dans le tableau tant qu'on n'a rien réglé
+        for (const p of params) {
+          if (G.liens.some(l => l.vers === id && l.entree === `param:${p.nom}`)) {
+            champs.push(el('div', { class: 'champ' }, el('span', {}, p.nom), el('span', { class: 'aide' }, 'reliée à une valeur')));
+            continue;
+          }
+          champs.push(o.champ(p.nom, P, p.nom, { min: -2, max: 2, pas: 0.001, aleatoire: true, vide: `${fmt(p.defaut)} (défaut)`,
+            apres: () => { R.parametres = { ...P }; } }));
+        }
+      } else if (cle === 'nom' && (n.type === 'groupe' || n.type === 'entreeGroupe')) {
         champs.push(el('label', { class: 'champ' }, el('span', {}, 'nom'),
-          el('input', { value: v, onchange: e => { R.nom = e.target.value; this.modifie(); } })));
+          el('input', { value: v, onchange: e => this.renomme(n, e.target.value.trim()) })));
       } else if (cle === 'palette') {
         champs.push(el('p', { class: 'aide' }, v.length ? `palette : ${v.length} couleurs (remplace la couleur)` : 'palette : aucune'));
       } else if (n.type === 'rosace' && cle === 'rosace') {
@@ -688,6 +721,29 @@ export class EditeurNoeuds {
       }
     }
     return champs;
+  }
+
+  // Renommer un groupe, ou une entrée de groupe : dans ce cas, la valeur réglée sur le groupe et le lien vers cette entrée suivent.
+  renomme(n, nouveau) {
+    const ancien = n.reglages.nom;
+    if (!nouveau || nouveau === ancien) { this.dessinePanneau(); return; }
+    if (n.type === 'entreeGroupe') {
+      if (Object.values(this.G.noeuds).some(x => x !== n && x.type === 'entreeGroupe' && x.reglages.nom === nouveau)) {
+        this.signale(null, `une autre entrée s'appelle déjà « ${nouveau} »`); this.dessinePanneau(); return;
+      }
+      const parent = this.pile[this.pile.length - 2];
+      const groupe = parent && Object.entries(parent.noeuds).find(([, x]) => x.type === 'groupe' && x.reglages.graphe === this.G);
+      if (groupe) {
+        const [gid, g] = groupe;
+        for (const l of parent.liens) if (l.vers === gid && l.entree === `param:${ancien}`) l.entree = `param:${nouveau}`;
+        if (g.reglages.parametres && ancien in g.reglages.parametres) {
+          g.reglages.parametres[nouveau] = g.reglages.parametres[ancien];
+          delete g.reglages.parametres[ancien];
+        }
+      }
+    }
+    n.reglages.nom = nouveau;
+    this.modifie();
   }
 
   // --- téléphone : les réglages de toutes les boîtes, rangés par boîte -----------------------------------------------------

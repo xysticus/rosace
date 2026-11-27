@@ -32,7 +32,8 @@ export const BOITES = {
   presence: { titre: 'Présence', famille: 'combiner', entrees: { motif: 'motif' }, sortie: 'motif', reglages: { probabilite: 0.5 } },
   recursion: { titre: 'Récursion', famille: 'recursion', entrees: { corps: 'motif' }, sortie: 'motif', reglages: {} },
   suite: { titre: 'Suite (récursion)', famille: 'recursion', entrees: {}, sortie: 'motif', reglages: { recursion: null } },
-  groupe: { titre: 'Groupe', famille: 'recursion', entrees: {}, sortie: 'motif', reglages: { nom: 'groupe', graphe: null } },
+  groupe: { titre: 'Groupe', famille: 'recursion', entrees: {}, sortie: 'motif', reglages: { nom: 'groupe', graphe: null, parametres: {} } },
+  entreeGroupe: { titre: 'Entrée du groupe', famille: 'recursion', entrees: {}, sortie: 'nombre', reglages: { nom: 'valeur', defaut: 1 } },
   rosace: { titre: 'Rosace (couches)', famille: 'fournies', entrees: {}, sortie: 'motif',
     reglages: { rosace: null, rosaces: {}, tours: {} } },
   flocon: { titre: 'Flocon à branches', famille: 'fournies', entrees: {}, sortie: 'motif', reglages: { branches: null, trait: null } },
@@ -67,6 +68,7 @@ export function valide(G, chemin = '') {
   const N = G.noeuds;
   for (const [id, n] of Object.entries(N)) {
     if (!BOITES[n.type]) throw new ErreurGraphe(chemin + id, `boîte inconnue : ${n.type}`);
+    if (n.type === 'entreeGroupe' && !chemin) throw new ErreurGraphe(id, 'une Entrée du groupe ne sert que dans un groupe');
   }
   for (const l of G.liens) {
     const de = N[l.de], vers = N[l.vers];
@@ -76,6 +78,11 @@ export function valide(G, chemin = '') {
     if (l.entree.startsWith('reglage:')) {
       const cle = l.entree.slice(8);
       if (!(cle in BOITES[vers.type].reglages)) throw new ErreurGraphe(chemin + l.vers, `réglage inconnu : ${cle}`);
+      attendu = 'nombre';
+    } else if (l.entree.startsWith('param:')) {
+      if (vers.type !== 'groupe' || !parametresDuGroupe(vers).some(p => p.nom === l.entree.slice(6))) {
+        throw new ErreurGraphe(chemin + l.vers, `entrée de groupe inconnue : ${l.entree.slice(6)}`);
+      }
       attendu = 'nombre';
     } else {
       attendu = BOITES[vers.type].entrees[l.entree]?.replace('*', '');
@@ -187,6 +194,7 @@ function expression(G, id, ctx, version) {
   let e;
   if (n.type === 'nombre') e = valeur(G, id, 'valeur', ctx, version);
   else if (n.type === 'index') return { var: '#i' };
+  else if (n.type === 'entreeGroupe') return { var: `p:${R.nom}` };
   else if (n.type === 'calcul') {
     const a = valeur(G, id, 'a', ctx, version), b = valeur(G, id, 'b', ctx, version);
     e = {
@@ -210,10 +218,20 @@ function appelsDe(G, id, ctx, version) {
   switch (n.type) {
     case 'forme':
       return [{ forme: R.forme, t: {}, ...(R.forme === 'ANNEAU' || R.forme === 'ARC' ? { q: v('q'), alpha: { fois: [Math.PI / 180, v('alpha')] } } : {}) }];
-    case 'tour': case 'recursion': case 'groupe': case 'hasard': case 'rosace': case 'flocon':
+    case 'tour': case 'rosace': case 'flocon':
       return [{ regle: regleDe(G, id, ctx) }];
+    case 'recursion': case 'hasard':
+      return [transmet({ regle: regleDe(G, id, ctx) }, ctx)];
+    case 'groupe': { // les valeurs de ses entrées, calculées ici, deviennent les paramètres de sa règle
+      const params = {};
+      for (const p of parametresDuGroupe(n)) {
+        const l = G.liens.find(x => x.vers === id && x.entree === `param:${p.nom}`);
+        params[`p:${p.nom}`] = l ? expression(G, l.de, ctx, version) : (R.parametres?.[p.nom] ?? p.defaut);
+      }
+      return [{ regle: regleDe(G, id, ctx), ...(Object.keys(params).length ? { params } : {}) }];
+    }
     case 'suite':
-      return [{ regle: regleDe(G, R.recursion, ctx) }];
+      return [transmet({ regle: regleDe(G, R.recursion, ctx) }, ctx)];
     case 'transformer': {
       // ordre des clés = ordre des tirages au hasard : échelle puis rotation, comme la version 1 (la transformation, elle, suit
       // toujours l'ordre canonique : translation, rotation, échelle)
@@ -237,7 +255,7 @@ function appelsDe(G, id, ctx, version) {
     case 'presence': { // un seul tirage pour tout le motif : s'il fait plusieurs appels, on le met dans une règle
       const si = { plus: [v('probabilite'), { fois: [-1, { hasard: [0, 1] }] }] };
       let aps = entree();
-      if (aps.length !== 1) aps = [{ regle: regleEnveloppe(aps, ctx, version) }];
+      if (aps.length !== 1) aps = [transmet({ regle: regleEnveloppe(aps, ctx, version) }, ctx)];
       return aps.map(ap => ({ ...ap, si: ap.si === undefined ? si : { min: [ap.si, si] } }));
     }
     default:
@@ -248,9 +266,23 @@ function appelsDe(G, id, ctx, version) {
 // Répéter : une répétition sur l'appel d'entrée s'il est seul et sans répétition, sinon sur une règle qui le contient.
 function repete(G, id, ctx, version, rep, avant) {
   let aps = appelsDe(G, arrivees(G, id).motif[0].de, ctx, version);
-  if (aps.length !== 1 || aps[0].repete || aps[0].avant || aps[0].si !== undefined) aps = [{ regle: regleEnveloppe(aps, ctx, version) }];
+  if (aps.length !== 1 || aps[0].repete || aps[0].avant || aps[0].si !== undefined) aps = [transmet({ regle: regleEnveloppe(aps, ctx, version) }, ctx)];
   const ap = { ...aps[0], repete: rep };
   return [avant ? { ...ap, avant } : ap];
+}
+
+// Dans un groupe qui a des entrées, les règles intérieures reçoivent ses paramètres (les variables d'une règle ne sont pas
+// visibles dans les règles qu'elle appelle).
+function transmet(ap, ctx) {
+  if (!ctx.transmis?.length) return ap;
+  return { ...ap, params: { ...ap.params, ...Object.fromEntries(ctx.transmis.map(n => [n, { var: n }])) } };
+}
+
+// Les entrées d'un groupe : ses boîtes « Entrée du groupe », dans l'ordre de leur position verticale.
+export function parametresDuGroupe(n) {
+  const N = n.reglages.graphe?.noeuds ?? {};
+  return Object.values(N).filter(x => x.type === 'entreeGroupe').sort((a, b) => a.y - b.y)
+    .map(x => ({ nom: x.reglages.nom, defaut: x.reglages.defaut }));
 }
 
 function regleEnveloppe(appels, ctx, version) {
@@ -277,9 +309,11 @@ function regleDe(G, id, ctx) {
     case 'hasard':
       ctx.regles[nom] = versionsDe(G, id, ctx);
       break;
-    case 'groupe': {
-      const sous = { ...R.graphe, prefixe: `${cle}/` };
+    case 'groupe': { // ses règles intérieures voient ses entrées (et seulement les siennes)
+      const sous = { ...R.graphe, prefixe: `${cle}/` }, avant = ctx.transmis;
+      ctx.transmis = parametresDuGroupe(n).map(p => `p:${p.nom}`);
       ctx.regles[nom] = versionsDe(sous, sous.sortie, ctx);
+      ctx.transmis = avant;
       break;
     }
     case 'rosace': // boîte fournie : les rosaces du médaillon de type rosace, derrière une règle (comme dans modele.js)
@@ -382,8 +416,10 @@ export function grouperBoites(G, ids, nom = 'groupe') {
       if (S.has(l.vers) && !S.has(l.de) && G.liens.filter(x => x.de === l.de).every(x => S.has(x.vers))) { S.add(l.de); ajoute = true; }
     }
   }
-  const entrant = G.liens.find(l => S.has(l.vers) && !S.has(l.de));
-  if (entrant) throw new Error(`${titre(entrant.vers)} (${entrant.vers}) reçoit un lien de l'extérieur : un groupe n'a pas encore d'entrées`);
+  // un lien de motif venant de l'extérieur est refusé ; un lien de valeur devient une entrée du groupe
+  const entrants = G.liens.filter(l => S.has(l.vers) && !S.has(l.de));
+  const entrantMotif = entrants.find(l => BOITES[G.noeuds[l.de].type].sortie !== 'nombre');
+  if (entrantMotif) throw new Error(`${titre(entrantMotif.vers)} (${entrantMotif.vers}) reçoit un motif de l'extérieur : un groupe n'a que des entrées de valeurs`);
   const sortants = G.liens.filter(l => S.has(l.de) && !S.has(l.vers));
   const origines = [...new Set(sortants.map(l => l.de))];
   if (origines.length > 1) throw new Error(`plusieurs boîtes du groupe alimentent l'extérieur (${origines.join(', ')}) : un groupe n'a qu'une sortie`);
@@ -407,25 +443,53 @@ export function grouperBoites(G, ids, nom = 'groupe') {
   const x0 = Math.min(...membres.map(n => n.x)), y0 = Math.min(...membres.map(n => n.y));
   const noeuds = Object.fromEntries([...S].map(id => [id, { ...G.noeuds[id], x: G.noeuds[id].x - x0 + 40, y: G.noeuds[id].y - y0 + 60 }]));
   const gid = nouvelId(G);
+  const sous = { noeuds, liens: G.liens.filter(l => S.has(l.de) && S.has(l.vers)), sortie };
+  // une Entrée du groupe par source extérieure de valeur (nommée d'après le premier réglage qu'elle alimente)
+  const entreeDe = {}, liensParam = [];
+  for (const l of entrants) {
+    if (!entreeDe[l.de]) {
+      let base = l.entree.replace(/^reglage:|^param:/, ''), nomE = base, k = 2;
+      while (Object.values(entreeDe).some(e => e.nom === nomE)) nomE = `${base}${k++}`;
+      const eid = nouvelId(sous);
+      const cible = noeuds[l.vers];
+      sous.noeuds[eid] = { type: 'entreeGroupe', x: cible.x - 250, y: cible.y, reglages: { nom: nomE, defaut: 1 } };
+      entreeDe[l.de] = { id: eid, nom: nomE };
+      liensParam.push({ de: l.de, vers: gid, entree: `param:${nomE}`, rang: 0 });
+    }
+    sous.liens.push({ ...l, de: entreeDe[l.de].id });
+  }
   G.noeuds[gid] = {
-    type: 'groupe', x: Math.round(G.noeuds[sortie].x), y: Math.round(G.noeuds[sortie].y),
-    reglages: { nom, graphe: { noeuds, liens: G.liens.filter(l => S.has(l.de) && S.has(l.vers)), sortie } },
+    type: 'groupe', x: Math.round(G.noeuds[sortie].x), y: Math.round(G.noeuds[sortie].y), reglages: { nom, graphe: sous, parametres: {} },
   };
   for (const id of S) delete G.noeuds[id];
-  G.liens = G.liens.filter(l => !S.has(l.de) && !S.has(l.vers)).concat(sortants.map(l => ({ ...l, de: gid })));
+  G.liens = G.liens.filter(l => !S.has(l.de) && !S.has(l.vers)).concat(sortants.map(l => ({ ...l, de: gid })), liensParam);
   return gid;
 }
 
 // Remet les boîtes d'un groupe dans le graphe (identifiants renouvelés) ; renvoie leurs identifiants.
 export function degrouperBoite(G, gid) {
   const groupe = G.noeuds[gid], g = groupe.reglages.graphe, nouveaux = {};
+  // chaque Entrée du groupe : la source extérieure reliée à cette entrée, sinon une boîte Nombre avec sa valeur
+  const remplace = {};
+  for (const [id, n] of Object.entries(g.noeuds)) {
+    if (n.type !== 'entreeGroupe') continue;
+    const l = G.liens.find(x => x.vers === gid && x.entree === `param:${n.reglages.nom}`);
+    if (l) { remplace[id] = l.de; continue; }
+    const k = nouvelId(G);
+    G.noeuds[k] = { type: 'nombre', x: groupe.x - 600, y: groupe.y + n.y,
+      reglages: { valeur: groupe.reglages.parametres?.[n.reglages.nom] ?? n.reglages.defaut, fige: false } };
+    remplace[id] = k;
+  }
   for (const id of Object.keys(g.noeuds)) {
+    if (remplace[id]) continue;
     const k = nouvelId(G);
     nouveaux[id] = k;
     G.noeuds[k] = structuredClone(g.noeuds[id]); // réserve l'identifiant tout de suite
   }
+  Object.assign(nouveaux, Object.fromEntries(Object.entries(remplace)));
   const x0 = Math.min(...Object.values(g.noeuds).map(n => n.x)), y0 = Math.min(...Object.values(g.noeuds).map(n => n.y));
   for (const [id, k] of Object.entries(nouveaux)) {
+    if (remplace[id]) continue;
     const n = G.noeuds[k];
     n.x = groupe.x + n.x - x0 - 300; n.y = groupe.y + n.y - y0;
     if (n.type === 'suite') n.reglages.recursion = nouveaux[n.reglages.recursion] ?? n.reglages.recursion;
@@ -435,5 +499,5 @@ export function degrouperBoite(G, gid) {
   delete G.noeuds[gid];
   G.liens = G.liens.map(l => (l.de === gid ? { ...l, de: sortie } : l)).filter(l => l.vers !== gid)
     .concat(g.liens.map(l => ({ ...l, de: nouveaux[l.de], vers: nouveaux[l.vers] })));
-  return Object.values(nouveaux);
+  return Object.entries(nouveaux).filter(([id]) => !remplace[id]).map(([, k]) => k);
 }

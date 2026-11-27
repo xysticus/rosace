@@ -289,6 +289,26 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   verifie('graphe : supprimer le choix (sauf la sortie)',
     choisies.length >= 8 && choisies.filter(k => k !== G2.sortie).every(k => !G2.noeuds[k]) && !!G2.noeuds[G2.sortie]);
 
+  // entrées de groupe : dans le groupe « sommets », une entrée qui règle l'échelle des petites tours
+  const mfe = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds), Gf = mfe.graphe;
+  en.affiche(mfe);
+  const idSommets = Object.keys(Gf.noeuds).find(k => Gf.noeuds[k].type === 'groupe');
+  en.entreDans(idSommets);
+  const Gs = Gf.noeuds[idSommets].reglages.graphe;
+  en.ajoute('entreeGroupe');
+  const idE = en.selection;
+  const trPetit = Object.keys(Gs.noeuds).find(k => Gs.noeuds[k].type === 'transformer' && Gs.noeuds[k].reglages.s === 0.5);
+  en.relie(idE, trPetit, 'reglage:s');
+  verifie('graphe : relier une Entrée du groupe', Gs.liens.some(l => l.de === idE && l.vers === trPetit && l.entree === 'reglage:s'));
+  en.renomme(Gs.noeuds[idE], 'petite');
+  en.sortDe(0);
+  verifie('graphe : la boîte du groupe montre son entrée', !!en.prise(idSommets, 'param:petite'));
+  const champP = zone.querySelector(`.noeud[data-noeud="${idSommets}"] .valeur-noeud`);
+  champP.value = '0,3'; champP.dispatchEvent(new Event('change'));
+  verifie('graphe : régler l\'entrée sur le groupe', Gf.noeuds[idSommets].reglages.parametres.petite === 0.3);
+  let rfe; try { rfe = developpePourImage(compileTableau(mfe), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
+  verifie('graphe : le groupe à entrée se développe', rfe && rfe.nTours > 1000);
+
   // boîtes fournies : la Rosace d'un tableau converti se règle avec les panneaux des rosaces
   const { enNoeuds } = await import('./conversion.js');
   const mp = enNoeuds(EXEMPLES.pierre);

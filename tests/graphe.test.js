@@ -247,8 +247,8 @@ test('grouper : refus d\'une entrée extérieure, de deux sorties, d\'une récur
   const { EXEMPLES_NOEUDS } = await import('../web/exemples_noeuds.js');
   let G = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds.graphe);
   const type = t => Object.keys(G.noeuds).filter(k => G.noeuds[k].type === t);
-  assert.throws(() => grouperBoites(G, [type('cercle')[0]]), /reçoit un lien de l'extérieur/); // le groupe « sommets » alimente aussi d'autres couronnes
-  assert.throws(() => grouperBoites(G, type('transformer').slice(0, 2)), /reçoit un lien|plusieurs boîtes/);
+  assert.throws(() => grouperBoites(G, [type('cercle')[0]]), /reçoit un motif de l'extérieur/); // le groupe « sommets » alimente aussi d'autres couronnes
+  assert.throws(() => grouperBoites(G, type('transformer').slice(0, 2)), /reçoit un motif|plusieurs boîtes/);
   assert.throws(() => grouperBoites(G, type('suite')), /séparée de sa Récursion/);
   G = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds.graphe);
   const tout = Object.keys(G.noeuds).filter(k => !['medaillon', 'grille'].includes(G.noeuds[k].type));
@@ -257,4 +257,82 @@ test('grouper : refus d\'une entrée extérieure, de deux sorties, d\'une récur
   assert.equal(Object.keys(G.noeuds).length, 3); // le groupe, le médaillon, la grille
   assert.ok(developpePourImage(compileGraphe(G), { graine: 1, largeur: 300, hauteur: 300 }).nTours > 1000);
   void gid;
+});
+
+// --- entrées de groupe ------------------------------------------------------------------------------------------------------
+
+// un groupe « couronne » : six disques posés à la distance de son entrée « distance »
+function grapheEntree({ lien = null, parametre } = {}) {
+  const sg = graphe();
+  const e = sg.b('entreeGroupe', { nom: 'distance', defaut: 0.4 });
+  const tr = sg.b('transformer', { s: 0.2 }, { motif: sg.b('tour', { forme: 'CIRCLE', raison: 0.9 }), 'reglage:x': e });
+  sg.sortie = sg.b('cercle', { nombre: 6, pas: 60 }, { motif: tr });
+  const g = graphe();
+  const gr = g.b('groupe', { nom: 'couronne', graphe: propre(sg), parametres: parametre === undefined ? {} : { distance: parametre } });
+  if (lien !== null) g.lie(g.b('nombre', { valeur: lien }), gr, 'param:distance');
+  const med = g.b('medaillon', { couleur: { h: 0, sat: 0, b: 1, a: 1 } }, { motif: gr });
+  g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: med });
+  return propre(g);
+}
+const distances = G => {
+  const r = developpePourImage(compileGraphe(G), { graine: 1, largeur: 300, hauteur: 300 });
+  return [...new Set(Array.from({ length: r.nTours }, (_, i) => Math.round(Math.hypot(r.tours[i * TAILLE_TOUR + 4], r.tours[i * TAILLE_TOUR + 5]) * 1000) / 1000))];
+};
+
+test('entrées de groupe : défaut, valeur réglée sur le groupe, valeur branchée', () => {
+  assert.deepEqual(distances(grapheEntree()), [0.4]);
+  assert.deepEqual(distances(grapheEntree({ parametre: 0.3 })), [0.3]);
+  assert.deepEqual(distances(grapheEntree({ lien: 0.2, parametre: 0.3 })), [0.2]);
+});
+
+test('entrées de groupe : transmises à une récursion intérieure', () => {
+  const sg = graphe();
+  const e = sg.b('entreeGroupe', { nom: 'raison', defaut: 0.5 });
+  const rec = sg.b('recursion');
+  const suite = sg.b('suite', { recursion: rec });
+  const corps = sg.b('empiler', {}, { motifs: [
+    sg.b('tour', { forme: 'CIRCLE', raison: 0.9 }),
+    sg.b('transformer', { x: 1 }, { motif: sg.b('transformer', {}, { motif: suite, 'reglage:s': e }) }),
+  ] });
+  sg.lie(corps, rec, 'corps');
+  sg.sortie = rec;
+  const nbTours = raison => {
+    const g = graphe();
+    const gr = g.b('groupe', { nom: 'chaine', graphe: propre(sg), parametres: { raison } });
+    g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: g.b('medaillon', {}, { motif: gr }) });
+    return developpePourImage(compileGraphe(propre(g)), { graine: 1, largeur: 300, hauteur: 300 }).nTours;
+  };
+  assert.ok(nbTours(0.8) > nbTours(0.4), 'une raison plus grande donne une chaîne plus longue');
+});
+
+test('grouper crée une entrée pour une valeur extérieure ; dégrouper rétablit le lien', async () => {
+  const { grouperBoites, degrouperBoite } = await import('../web/graphe.js');
+  const g = graphe();
+  const nb = g.b('nombre', { valeur: 0.35 });
+  const disque = g.b('tour', { forme: 'CIRCLE' });
+  const a = g.b('transformer', { s: 0.2 }, { motif: disque, 'reglage:x': nb });
+  const b = g.b('transformer', { s: 0.1 }, { motif: g.b('tour', { forme: 'SQUARE' }), 'reglage:y': nb }); // le Nombre sert aussi dehors
+  const med = g.b('medaillon', {}, { motif: g.b('empiler', {}, { motifs: [a, b] }) });
+  g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: med });
+  const G = propre(g);
+  const avant = distances(G);
+  const gid = grouperBoites(G, [a]);
+  valide(G);
+  const sous = G.noeuds[gid].reglages.graphe;
+  assert.equal(Object.values(sous.noeuds).filter(n => n.type === 'entreeGroupe').length, 1);
+  assert.ok(G.liens.some(l => l.de === nb && l.vers === gid && l.entree === 'param:x'));
+  assert.deepEqual(distances(G), avant);
+  degrouperBoite(G, gid);
+  valide(G);
+  assert.ok(!Object.values(G.noeuds).some(n => n.type === 'entreeGroupe' || n.type === 'groupe'));
+  assert.equal(G.liens.filter(l => l.de === nb).length, 2);
+  assert.deepEqual(distances(G), avant);
+});
+
+test('une Entrée du groupe hors d\'un groupe est refusée', () => {
+  const g = graphe();
+  const e = g.b('entreeGroupe');
+  const tr = g.b('transformer', {}, { motif: g.b('forme'), 'reglage:x': e });
+  g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: g.b('medaillon', {}, { motif: tr }) });
+  assert.throws(() => valide(propre(g)), /ne sert que dans un groupe/);
 });
