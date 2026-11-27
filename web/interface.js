@@ -99,6 +99,7 @@ function charge(m, src, graine) {
   $('original').classList.toggle('cache', !$('voirOriginal').checked);
   document.body.classList.toggle('mode-noeuds', !!modele.graphe);
   $('enNoeuds').classList.toggle('cache', !!modele.graphe);
+  $('voirGraphe').classList.toggle('cache', !modele.graphe);
   if (modele.graphe) editeurNoeuds.affiche(modele); else editeur.affiche(modele);
   galerie.invalide();
   majListe();
@@ -382,6 +383,19 @@ addEventListener('hashchange', async () => {
   if (location.hash !== (await adresse())) litAdresse();
 });
 let attenteTaille;
+// Masquer le graphe : le tableau en grand (le réglage reste d'un tableau à l'autre, dans ce navigateur)
+const CLE_GRAPHE_MASQUE = 'rosace.grapheMasque';
+function masqueGraphe(masque) {
+  document.body.classList.toggle('graphe-masque', masque);
+  $('voirGraphe').textContent = masque ? 'Voir le graphe' : 'Masquer le graphe';
+  ecrisStockage(CLE_GRAPHE_MASQUE, masque);
+  if (!modele) return; // au chargement : le tableau n'est pas encore lu
+  if (!masque && modele.graphe) editeurNoeuds.affiche(modele); // les liens se dessinent sur une zone visible
+  planifie();
+}
+$('voirGraphe').addEventListener('click', () => masqueGraphe(!document.body.classList.contains('graphe-masque')));
+masqueGraphe(lisStockage(CLE_GRAPHE_MASQUE, false));
+
 addEventListener('resize', () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => planifie(), 200); });
 
 remplisListe();
