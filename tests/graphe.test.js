@@ -389,3 +389,12 @@ test('boîte Chemin : relief (tour) ou forme seule, rempli ou tracé ; SVG inval
   assert.equal(trace.chemins[0].trait, true); assert.equal(trace.chemins[0].demi, 0.05);
   assert.throws(() => compileGraphe(avec({ svg: 'M0 0 X 3' })), e => e instanceof ErreurGraphe && /commande inconnue/.test(e.message) && e.noeud === 'n0');
 });
+
+test('Symétrie : Cn donne n copies tournées, Dn 2n copies dont n en miroir', () => {
+  const C6 = unMotif('symetrie', { groupe: 'cyclique', ordre: 6 });
+  const D6 = unMotif('symetrie', { groupe: 'diedral', ordre: 6, axe: 0 });
+  assert.equal(C6.length, 6); assert.equal(D6.length, 12);
+  const det = m => Math.sign(m[0] * m[3] - m[1] * m[2]);
+  assert.ok(C6.every(m => det(m) > 0));
+  assert.equal(D6.filter(m => det(m) < 0).length, 6, 'six copies en miroir');
+});

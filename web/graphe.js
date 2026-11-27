@@ -34,6 +34,8 @@ export const BOITES = {
     reglages: { colonnes: 3, lignes: 3, dx: 1, dy: 1, centrer: true } },
   sommets: { titre: 'Placer aux sommets', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { nombre: 3, rayon: 0.5, decalage: 0, orienter: true } },
+  symetrie: { titre: 'Symétrie', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
+    reglages: { groupe: 'diedral', ordre: 6, axe: 0, identiques: true } },
   miroir: { titre: 'Miroir', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif', reglages: { angle: 0 } },
   empiler: { titre: 'Empiler', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: {} },
   hasard: { titre: 'Au hasard', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: { poids: [] } },
@@ -248,6 +250,12 @@ function appelsDe(G, id, ctx, version) {
       // couleur absolue : teinte, saturation et luminosité remplacent celles reçues (au lieu de les faire dériver)
       if (R.absolu) Object.assign(t, { hx: v('h'), satx: v('sat'), bx: v('b') });
       return entree().map(ap => enveloppe(ap, t));
+    }
+    case 'symetrie': { // Cn : n rotations ; Dn : le motif et son reflet (axe d'angle `axe`), puis n rotations
+      const n = v('ordre'), pasS = { div: [360, n] }, meme = R.identiques ? { memeGraine: true } : {};
+      let aps = entree();
+      if (R.groupe === 'diedral') aps = repeteAppels(aps, ctx, version, { n: 2, t: { f: v('axe') }, ...meme }, null);
+      return repeteAppels(aps, ctx, version, { n, t: { r: pasS }, ...meme }, null);
     }
     case 'miroir': // le motif, puis son reflet par rapport à la droite d'angle `angle`
       return repete(G, id, ctx, version, { n: 2, t: { f: v('angle') }, memeGraine: true }, null);

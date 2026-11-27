@@ -28,8 +28,9 @@ const REGLAGES = {
   tailleMin: ['taille mini', 0.1, 3], tailleMax: ['taille maxi', 0.1, 3], largeur: ['largeur', 1, 30], hauteur: ['hauteur', 1, 30],
   ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
   dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3], epaisseur: ['épaisseur', 0.002, 0.3],
+  ordre: ['ordre', 1, 24], axe: ['axe du miroir (°)', 0, 180],
 };
-const ENTIERS = new Set(['nombre', 'lignes', 'colonnes']);
+const ENTIERS = new Set(['nombre', 'lignes', 'colonnes', 'ordre']);
 // le pas de Grille s'appelle aussi « pas »
 const libelle = (type, cle) => (type === 'grille' && cle === 'pas' ? 'pas de la grille' : type === 'sommets' && cle === 'rayon' ? 'rayon'
   : type === 'calcul' ? cle : REGLAGES[cle]?.[0] ?? cle);
@@ -51,7 +52,8 @@ function sousTitreDe(n) {
   const R = n.reglages;
   return {
     tour: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(), forme: NOMS_FORMES[R.forme] ?? R.forme?.toLowerCase(),
-    calcul: `${R.op}${R.fige ? ', figée' : ''}`, chemin: R.mode === 'tracer' ? 'tracé' : 'rempli', nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
+    calcul: `${R.op}${R.fige ? ', figée' : ''}`, chemin: R.mode === 'tracer' ? 'tracé' : 'rempli',
+    symetrie: `${R.groupe === 'diedral' ? 'D' : 'C'}${typeof R.ordre === 'number' ? R.ordre : 'n'}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
     groupe: `${R.nom} (${Object.keys(R.graphe?.noeuds ?? {}).length} boîtes)`,
     rosace: R.rosace ?? '', flocon: R.branches ? `${R.branches.bras} bras` : '', entreeGroupe: R.nom ?? '',
   }[n.type] ?? '';
@@ -718,6 +720,8 @@ export class EditeurNoeuds {
         champs.push(el('div', { class: 'sous-titre' }, 'chemin SVG (attribut d)'), zone,
           el('p', { class: 'aide' }, 'Dans Inkscape : Édition › Éditeur XML, choisir le chemin, copier la valeur de « d ». Le chemin est recadré ' +
             'dans le carré unité.'));
+      } else if (cle === 'groupe' && n.type === 'symetrie') {
+        champs.push(o.choix('groupe', [['cyclique', 'cyclique Cn (rotations)'], ['diedral', 'diédral Dn (rotations et miroirs)']], R, 'groupe', { structure: true }));
       } else if (cle === 'mode') {
         champs.push(o.choix('mode', [['remplir', 'remplir'], ['tracer', 'tracer (trait)']], R, 'mode', { structure: true }));
       } else if (cle === 'jointure') {
