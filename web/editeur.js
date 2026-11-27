@@ -197,6 +197,9 @@ export class Editeur {
         for (const c of [...M.couronnesFixes, ...M.versions.flatMap(v => v.couronnes)]) if (c.motif === ancien) c.motif = nouveau;
       } else {
         for (const vs of Object.values(this.m.motifs)) for (const v of vs) for (const p of v.placements) if (p.tour === ancien) p.tour = nouveau;
+        // une tour sert aussi de relief aux couches des rosaces, et de trait au flocon
+        for (const R of Object.values(this.m.rosaces ?? {})) for (const c of R.couches) if (c.relief === ancien) c.relief = nouveau;
+        if (this.m.medaillon?.branches?.trait === ancien) this.m.medaillon.branches.trait = nouveau;
       }
       this.structure();
     });

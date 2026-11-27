@@ -584,8 +584,24 @@ export class EditeurNoeuds {
           el('input', { value: v, onchange: e => { R.nom = e.target.value; this.modifie(); } })));
       } else if (cle === 'palette') {
         champs.push(el('p', { class: 'aide' }, v.length ? `palette : ${v.length} couleurs (remplace la couleur)` : 'palette : aucune'));
-      } else if (n.type === 'rosace' || n.type === 'flocon') {
-        if (cle === 'rosace' || cle === 'branches') champs.push(el('p', { class: 'aide' }, 'Boîte fournie : ses réglages détaillés viendront avec les groupes (étape suivante).'));
+      } else if (n.type === 'rosace' && cle === 'rosace') {
+        // boîte fournie Rosace : les panneaux des rosaces et des reliefs, sur un modèle qui pointe vers les réglages de la boîte
+        o.m = {
+          rosaces: R.rosaces, tours: R.tours, motifs: {},
+          medaillon: { type: 'rosace', couronnesFixes: [], versions: [], get rosace() { return R.rosace; }, set rosace(v) { R.rosace = v; } },
+        };
+        champs.push(o.choix('rosace dessinée', Object.keys(R.rosaces).map(k => [k, k]), R, 'rosace', { structure: true }),
+          el('div', { class: 'sous-titre' }, 'rosaces'), o.panneauRosaces(),
+          el('div', { class: 'sous-titre' }, 'reliefs (tours)'), o.panneauTours());
+      } else if (n.type === 'flocon' && cle === 'branches') {
+        champs.push(...o.champsBranches(R.branches));
+      } else if (n.type === 'flocon' && cle === 'trait') {
+        const t = R.trait;
+        champs.push(el('div', { class: 'sous-titre' }, 'trait (la tour qui dessine chaque segment)'),
+          o.choix('forme', Object.keys(FORMES).filter(f => f !== 'ANNEAU' && f !== 'ARC').map(f => [f, NOMS_FORMES[f] ?? f]), t, 'forme', { structure: true }),
+          o.champ('raison', t, 'raison', { min: 0.8, max: 0.995, pas: 0.001, borne: [0.5, 0.995] }),
+          o.champ('couche (z) par étage', t, 'z', { min: 0, max: 10, pas: 1 }),
+          o.derive(t));
       }
     }
     return champs;

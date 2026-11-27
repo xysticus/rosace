@@ -13,7 +13,7 @@
 <div id="editeur" class="editeur" hidden></div>
 <script type="module">
 import { Editeur } from './editeur.js';
-import { OEUVRES, compile } from './modele.js';
+import { OEUVRES, EXEMPLES, compile } from './modele.js';
 import { developpePourImage } from './moteur.js';
 import { Galerie } from './galerie.js';
 import { demande } from './dialogue.js';
@@ -100,6 +100,10 @@ const choixType3 = champ('type').querySelector('select');
 choixType3.value = 'rosace'; choixType3.dispatchEvent(new Event('change'));
 verifie('passer en rosace', m.medaillon.type === 'rosace' && m.rosaces && m.medaillon.rosace in m.rosaces && champ('ordre : pétales'));
 const R = m.rosaces[m.medaillon.rosace], avant = R.couches.length, premier = R.couches[0].type;
+const nomRelief = [...racine.querySelectorAll('input.nom')].find(e => e.value === 'relief');
+nomRelief.value = 'bosse'; nomRelief.dispatchEvent(new Event('change'));
+verifie('renommer une tour met à jour les reliefs des couches',
+  'bosse' in m.tours && Object.values(m.rosaces).every(Ro => Ro.couches.every(c => !c.relief || c.relief === 'bosse')));
 bouton('+ couche')[0].click();
 verifie('+ couche', R.couches.length === avant + 1);
 [...racine.querySelectorAll('button')].find(b => b.textContent === '↓' && !b.disabled).click();
@@ -238,6 +242,24 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   verifie('graphe : entrer dans un groupe', zone.querySelectorAll('.noeud').length === 7 && zone.querySelectorAll('.fil-ariane button').length === 2);
   en.sortDe(0);
   verifie('graphe : revenir au médaillon', zone.querySelectorAll('.noeud').length === Object.keys(mf.graphe.noeuds).length);
+  // boîtes fournies : la Rosace d'un tableau converti se règle avec les panneaux des rosaces
+  const { enNoeuds } = await import('./conversion.js');
+  const mp = enNoeuds(EXEMPLES.pierre);
+  en.affiche(mp);
+  const idRos = Object.keys(mp.graphe.noeuds).find(k => mp.graphe.noeuds[k].type === 'rosace');
+  en.selectionne(idRos);
+  const presence = [...panneau.querySelectorAll('label.champ')].find(l => l.querySelector('span')?.textContent === 'présence');
+  verifie('graphe : la boîte Rosace montre ses couches', panneau.querySelector('.sous-carte') && presence);
+  presence.querySelector('.valeur').value = '0,2'; presence.querySelector('.valeur').dispatchEvent(new Event('change'));
+  const R = mp.graphe.noeuds[idRos].reglages;
+  verifie('graphe : régler une couche de la boîte Rosace', R.rosaces.pierre.couches[0].presence === 0.2);
+  let rr2;
+  try { rr2 = developpePourImage(compileTableau(mp), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
+  verifie('graphe : la rosace réglée se développe', rr2 && rr2.nTours > 100);
+  const mfl = enNoeuds(EXEMPLES.flocon);
+  en.affiche(mfl);
+  en.selectionne(Object.keys(mfl.graphe.noeuds).find(k => mfl.graphe.noeuds[k].type === 'flocon'));
+  verifie('graphe : la boîte Flocon montre ses réglages', [...panneau.querySelectorAll('label.champ span')].some(e => e.textContent === 'niveaux'));
   zone.remove(); panneau.remove(); document.body.classList.remove('mode-noeuds');
 }
 
