@@ -513,7 +513,7 @@ export class EditeurNoeuds {
     const rang = G.liens.filter(l => l.vers === vers && l.entree === entree).length;
     G.liens.push({ de, vers, entree, rang });
     if (G.noeuds[vers].type === 'hasard') this.ajustePoids(vers);
-    // relier un motif à une Grille, une Composition libre ou un Pavage (tableau) : elle devient la sortie du tableau
+    // relier un motif à un Tableau en grille, une Composition libre ou un Pavage (tableau) : elle devient la sortie du tableau
     if (this.pile.length === 1 && SORTIES.includes(G.noeuds[vers].type) && entree === 'medaillon' && G.sortie !== vers) {
       G.sortie = vers;
       this.signale(vers, 'cette boîte est maintenant la sortie du tableau ; l\'ancienne peut être supprimée');
@@ -521,7 +521,7 @@ export class EditeurNoeuds {
     this.modifie();
   }
 
-  // Une autre boîte qui peut servir de sortie au tableau (Grille, Composition libre, Pavage), hors des boîtes `exclues`.
+  // Une autre boîte qui peut servir de sortie au tableau (Tableau en grille, Composition libre, Pavage), hors des boîtes `exclues`.
   autreSortie(exclues = new Set()) {
     if (this.pile.length !== 1) return null; // dans un groupe, la sortie est la boîte qui sort du groupe
     return Object.keys(this.G.noeuds).find(k => k !== this.G.sortie && !exclues.has(k) && SORTIES.includes(this.G.noeuds[k].type)) ?? null;
@@ -627,7 +627,7 @@ export class EditeurNoeuds {
     if (!this.choix.size) { this.signale(null, 'choisir d\'abord des boîtes (clic, Maj+clic ou Maj+tirer un rectangle)'); return; }
     const garderSortie = this.choix.has(this.G.sortie) && !this.autreSortie(this.choix);
     const ids = [...this.choix].filter(k => !(garderSortie && k === this.G.sortie));
-    if (!ids.length) { this.signale(null, 'la boîte de sortie ne se supprime pas (ajouter d\'abord une autre Grille, Composition libre ou Pavage)'); return; }
+    if (!ids.length) { this.signale(null, 'la boîte de sortie ne se supprime pas : pour passer en grille, choisir « disposition » dans ses réglages (ou ajouter un Tableau en grille et le relier)'); return; }
     // la sortie en dernier : une boîte restante prend le relais
     ids.sort((a, b) => (a === this.G.sortie) - (b === this.G.sortie));
     for (const id of ids) this.supprime(id, false);
@@ -665,7 +665,7 @@ export class EditeurNoeuds {
     const G = this.G;
     if (id === G.sortie) {
       const autre = this.autreSortie(new Set([id]));
-      if (!autre) { this.signale(id, 'la boîte de sortie ne se supprime pas (ajouter d\'abord une autre Grille, Composition libre ou Pavage)'); return; }
+      if (!autre) { this.signale(id, 'la boîte de sortie ne se supprime pas : pour passer en grille, choisir « disposition » dans ses réglages (ou ajouter un Tableau en grille et le relier)'); return; }
       G.sortie = autre; // une autre boîte de tableau prend le relais
     }
     delete G.noeuds[id];

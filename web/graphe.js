@@ -59,7 +59,7 @@ export const BOITES = {
   index: { titre: 'Index de copie', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: {} },
   medaillon: { titre: 'Médaillon', famille: 'sorties', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { rotation: 0, echelle: 1, couleur: { h: 0, sat: 0, b: 0, a: 1 }, palette: [] } },
-  grille: { titre: 'Grille', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
+  grille: { titre: 'Tableau en grille', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
     reglages: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.5, format: 1, recadrer: 0, fond: { h: 0, sat: 0, b: 0 } } },
   libre: { titre: 'Composition libre', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
     reglages: { nombre: 16, tailleMin: 0.5, tailleMax: 1.5, largeur: 12, hauteur: 12, ecart: 1.06, rayon: 1, marge: 0.3, format: 1,
@@ -117,7 +117,7 @@ export function valide(G, chemin = '') {
     const arr = arrivees(G, id);
     for (const [e, type] of Object.entries(BOITES[n.type].entrees)) {
       if (!type.endsWith('*') && (arr[e]?.length ?? 0) > 1) throw new ErreurGraphe(chemin + id, `plusieurs liens sur « ${e} »`);
-      if (!type.endsWith('*') && !type.endsWith('?') && !arr[e]) throw new ErreurGraphe(chemin + id, `${BOITES[n.type].titre} : l'entrée « ${e} » n'est pas reliée`);
+      if (!type.endsWith('*') && !type.endsWith('?') && !arr[e]) throw new ErreurGraphe(chemin + id, `${BOITES[n.type].titre} : l'entrée « ${e === 'medaillon' ? 'motif' : e} » n'est pas reliée`);
       if (type.endsWith('*') && !arr[e]) throw new ErreurGraphe(chemin + id, `${BOITES[n.type].titre} : aucune entrée reliée`);
     }
     if (n.type === 'groupe') {

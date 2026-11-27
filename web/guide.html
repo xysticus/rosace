@@ -218,7 +218,7 @@ formes : un remplissage s'éclaire vers son centre, un trait vers sa ligne médi
   <figcaption>À gauche, le graphe ; à droite, l'image, l'aperçu de la boîte choisie et ses réglages.</figcaption>
 </figure>
 <p>Un médaillon peut aussi se composer en reliant des <strong>boîtes</strong>, à la manière des Geometry Nodes de Blender. Chaque boîte fait une
-chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Grille, Composition libre ou Pavage).</p>
+chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Tableau en grille, Composition libre ou Pavage).</p>
 <p><a class="essayer" href="index.html#exemple=fleurNoeuds">Fleur (nœuds)</a>
   <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a>
   <a class="essayer" href="index.html#exemple=cheminsNoeuds">Chemins (nœuds)</a>
@@ -247,7 +247,7 @@ chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Grille, Comp
   <tr><th>Action</th><th>Comment</th></tr>
   <tr><td>Ajouter une boîte</td><td><strong>+ boîte</strong>, par familles</td></tr>
   <tr><td>Choisir plusieurs boîtes</td><td><kbd>Maj</kbd>+clic, ou <kbd>Maj</kbd>+tirer un rectangle sur le fond ; elles se déplacent ensemble</td></tr>
-  <tr><td>Supprimer</td><td><kbd>Suppr</kbd> (ou 🗑). La sortie (Grille, Composition libre, Pavage) se supprime s'il en reste une autre : relier un motif à une nouvelle Grille en fait la sortie.</td></tr>
+  <tr><td>Supprimer</td><td><kbd>Suppr</kbd> (ou 🗑). La sortie (Grille, Composition libre, Pavage) se supprime s'il en reste une autre : relier un motif à un nouveau Tableau en grille en fait la sortie.</td></tr>
   <tr><td>Annuler, rétablir</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd> (ou ↶ ↷)</td></tr>
   <tr><td>Couper, copier, coller, dupliquer</td><td><kbd>Ctrl</kbd>+<kbd>X</kbd> (ou ✂), <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd>, <kbd>Ctrl</kbd>+<kbd>D</kbd> (on peut coller dans un autre tableau)</td></tr>
   <tr><td>Grouper, dégrouper</td><td><kbd>Ctrl</kbd>+<kbd>G</kbd>, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd> (ou les boutons) ; double-clic pour entrer dans un groupe,
@@ -266,7 +266,7 @@ de voir comment il est construit, puis de le transformer.</p>
 
 <figure>
   <img src="guide/pavage-frise.jpg" alt="Un graphe avec un fond pavé, une frise en cadre et des fleurs" width="1200" height="760" loading="lazy">
-  <figcaption>Un fond pavé (Pavage p4g), un cadre (Frise) branchés sur l'entrée « décor » de la Grille, et des fleurs par-dessus.</figcaption>
+  <figcaption>Un fond pavé (Pavage p4g), un cadre (Frise) branchés sur l'entrée « décor » du Tableau en grille, et des fleurs par-dessus.</figcaption>
 </figure>
 
 <!-- ======================================================================================================================= -->
@@ -296,7 +296,7 @@ de voir comment il est construit, puis de le transformer.</p>
   <tr><td>Calcul</td><td>plus, moins, fois, div, min, max, mod, arrondi, sin, cos</td></tr>
   <tr><td>Index de copie</td><td>le rang de la copie dans une répétition (pour varier ou alterner)</td></tr>
   <tr><td rowspan="4">Sorties</td><td>Médaillon</td><td>rotation, échelle, couleur de départ ou palette. C'est un motif comme un autre : on peut le répéter (en grille, en cercle…) avant le tableau. Sans Médaillon, la couleur part du noir.</td></tr>
-  <tr><td>Grille</td><td>lignes, colonnes, pas, fond, format, recadrer ; entrée « décor » (fond, cadre)</td></tr>
+  <tr><td>Tableau en grille</td><td>lignes, colonnes, pas, fond, format, recadrer ; entrée « décor » (fond, cadre)</td></tr>
   <tr><td>Composition libre</td><td>tailles diverses sans chevauchement ; entrée « décor »</td></tr>
   <tr><td>Pavage (tableau)</td><td>tout le tableau en papier peint, tuile périodique possible</td></tr>
 </table>
