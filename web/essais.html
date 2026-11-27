@@ -267,9 +267,11 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   en.affiche(mf);
   const idGr = Object.keys(mf.graphe.noeuds).find(k => mf.graphe.noeuds[k].type === 'groupe');
   en.entreDans(idGr);
-  verifie('graphe : entrer dans un groupe', zone.querySelectorAll('.noeud').length === 7 && zone.querySelectorAll('.fil-ariane button').length === 2);
-  en.sortDe(0);
-  verifie('graphe : revenir au médaillon', zone.querySelectorAll('.noeud').length === Object.keys(mf.graphe.noeuds).length);
+  const fil = zone.querySelector('.fil-ariane');
+  verifie('graphe : entrer dans un groupe', zone.querySelectorAll('.noeud').length === 7 && !fil.hidden
+    && fil.querySelectorAll('button').length === 1 && /^← tableau › /.test(fil.textContent));
+  fil.querySelector('button').click();
+  verifie('graphe : revenir au tableau', zone.querySelectorAll('.noeud').length === Object.keys(mf.graphe.noeuds).length && fil.hidden);
   // sélection multiple, grouper, dégrouper
   const mg2 = structuredClone(EXEMPLES_NOEUDS.fleurNoeuds), G2 = mg2.graphe;
   en.affiche(mg2);

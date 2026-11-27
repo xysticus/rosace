@@ -301,9 +301,15 @@ export class EditeurNoeuds {
       this.plan.append(e);
       this.elements[id] = e;
     }
-    this.fil.replaceChildren(...this.pile.map((g, i) => i === 0
-      ? el('button', { type: 'button', class: 'discret', onclick: () => this.sortDe(0) }, 'médaillon')
-      : el('span', {}, ' › ', el('button', { type: 'button', class: 'discret', onclick: () => this.sortDe(i) }, g.nomGroupe ?? 'groupe'))));
+    // le fil d'Ariane, seulement dans un groupe : « ← tableau › groupe › … » ; chaque niveau au-dessus ramène à lui
+    const niveaux = this.pile.length;
+    this.fil.hidden = niveaux < 2;
+    this.fil.replaceChildren(...this.pile.map((g, i) => {
+      const nom = i === 0 ? '← tableau' : g.nomGroupe ?? 'groupe';
+      const n = i === niveaux - 1 ? el('span', { class: 'ici' }, nom)
+        : el('button', { type: 'button', title: i === 0 ? 'revenir au graphe du tableau' : 'revenir à ce groupe', onclick: () => this.sortDe(i) }, nom);
+      return i === 0 ? n : el('span', {}, ' › ', n);
+    }));
     this.appliqueVue();
     requestAnimationFrame(() => { this.dessineLiens(); this.majAscenseurs(); });
     this.dessinePanneau();
