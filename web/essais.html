@@ -307,6 +307,21 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   en.selectionne(md.graphe.sortie); en.copie();
   verifie('graphe : la boîte de sortie ne se copie pas', /rien à copier/.test(zone.querySelector('.erreur-noeuds').textContent));
 
+  // nouvelles boîtes, palette du Médaillon
+  const mn = structuredClone(EXEMPLES_NOEUDS.fleurNoeuds), Gn = mn.graphe;
+  en.affiche(mn);
+  en.ajoute('sommets'); const idSom = en.selection;
+  en.ajoute('grilleMotif'); const idGri = en.selection;
+  verifie('graphe : poser Placer aux sommets et Répéter en grille', zone.querySelector(`.noeud[data-noeud="${idSom}"]`) && zone.querySelector(`.noeud[data-noeud="${idGri}"]`));
+  const idMedN = Object.keys(Gn.noeuds).find(k => Gn.noeuds[k].type === 'medaillon');
+  en.selectionne(idMedN);
+  [...panneau.querySelectorAll('button')].find(b => b.textContent === '+ couleur').click();
+  [...panneau.querySelectorAll('button')].find(b => b.textContent === '+ couleur').click();
+  verifie('graphe : palette du Médaillon', Gn.noeuds[idMedN].reglages.palette.length === 2);
+  en.supprime(idSom); en.supprime(idGri);
+  let rpal; try { rpal = developpePourImage(compileTableau(mn), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
+  verifie('graphe : la palette se développe', rpal && rpal.nTours > 50);
+
   // entrées de groupe : dans le groupe « sommets », une entrée qui règle l'échelle des petites tours
   const mfe = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds), Gf = mfe.graphe;
   en.affiche(mfe);

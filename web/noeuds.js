@@ -27,10 +27,12 @@ const REGLAGES = {
   lignes: ['lignes', 1, 12], colonnes: ['colonnes', 1, 12], marge: ['marge', 0, 3], format: ['hauteur / largeur', 0.25, 4],
   tailleMin: ['taille mini', 0.1, 3], tailleMax: ['taille maxi', 0.1, 3], largeur: ['largeur', 1, 30], hauteur: ['hauteur', 1, 30],
   ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
+  dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3],
 };
 const ENTIERS = new Set(['nombre', 'lignes', 'colonnes']);
 // le pas de Grille s'appelle aussi « pas »
-const libelle = (type, cle) => (type === 'grille' && cle === 'pas' ? 'pas de la grille' : type === 'calcul' ? cle : REGLAGES[cle]?.[0] ?? cle);
+const libelle = (type, cle) => (type === 'grille' && cle === 'pas' ? 'pas de la grille' : type === 'sommets' && cle === 'rayon' ? 'rayon'
+  : type === 'calcul' ? cle : REGLAGES[cle]?.[0] ?? cle);
 const estValeur = v => v === null || typeof v === 'number' || (v && typeof v === 'object' && (v.choix || v.hasard));
 
 function el(tag, attrs = {}, ...enfants) {
@@ -713,7 +715,7 @@ export class EditeurNoeuds {
         champs.push(o.choix('opération', OPERATIONS.map(x => [x, x]), R, 'op', { structure: true }));
       } else if (typeof v === 'boolean') {
         champs.push(o.caseACocher({ identiques: 'copies identiques', fige: 'figée (tirée une fois)',
-          absolu: 'couleur absolue (remplace celle reçue)' }[cle] ?? cle, R, cle));
+          absolu: 'couleur absolue (remplace celle reçue)', centrer: 'centrer la grille', orienter: 'tourner chaque copie vers l\'extérieur' }[cle] ?? cle, R, cle));
       } else if (cle === 'couleur' || cle === 'fond') {
         champs.push(el('div', { class: 'sous-titre' }, cle === 'fond' ? 'fond' : 'couleur'), o.couleur(v, { opacite: cle === 'couleur', teinteAleatoire: true }));
       } else if (cle === 'recursion') {
@@ -738,8 +740,21 @@ export class EditeurNoeuds {
       } else if (cle === 'nom' && (n.type === 'groupe' || n.type === 'entreeGroupe')) {
         champs.push(el('label', { class: 'champ' }, el('span', {}, 'nom'),
           el('input', { value: v, onchange: e => this.renomme(n, e.target.value.trim()) })));
-      } else if (cle === 'palette') {
-        champs.push(el('p', { class: 'aide' }, v.length ? `palette : ${v.length} couleurs (remplace la couleur)` : 'palette : aucune'));
+      } else if (cle === 'palette') { // chaque médaillon tire une de ces couleurs (selon les poids) ; elle remplace la couleur
+        const pal = v ?? [];
+        champs.push(el('div', { class: 'sous-titre' }, pal.length ? 'palette (remplace la couleur)' : 'palette : aucune (la couleur sert)'));
+        pal.forEach((c, i) => champs.push(el('div', { class: 'carte' },
+          el('div', { class: 'entete' },
+            el('input', { class: 'nom', value: c.nom ?? '', placeholder: 'nom', onchange: e => { c.nom = e.target.value; this.modifie(true); } }),
+            el('button', { type: 'button', class: 'discret', onclick: () => { R.palette = pal.filter((_, k) => k !== i); this.modifie(); } }, 'retirer')),
+          o.couleur(c), o.champ('poids', c, 'poids', { min: 0, max: 5, pas: 0.05, borne: [0, 1000] }))));
+        champs.push(el('button', { type: 'button', class: 'discret', onclick: () => {
+          const base = pal.at(-1) ?? R.couleur;
+          const c = { nom: '', h: typeof base.h === 'number' ? base.h : 0, sat: typeof base.sat === 'number' ? base.sat : 0.5,
+            b: typeof base.b === 'number' ? base.b : 0.8, poids: 1 };
+          R.palette = [...pal, c];
+          this.modifie();
+        } }, '+ couleur'));
       } else if (n.type === 'rosace' && cle === 'rosace') {
         // boîte fournie Rosace : les panneaux des rosaces et des reliefs, sur un modèle qui pointe vers les réglages de la boîte
         o.m = {

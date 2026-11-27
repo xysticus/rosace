@@ -336,3 +336,34 @@ test('une Entrée du groupe hors d\'un groupe est refusée', () => {
   g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: g.b('medaillon', {}, { motif: tr }) });
   assert.throws(() => valide(propre(g)), /ne sert que dans un groupe/);
 });
+
+// --- Répéter en grille, Placer aux sommets ---------------------------------------------------------------------------------
+
+function unMotif(boite, reglages) {
+  const g = graphe();
+  const m = g.b(boite, reglages, { motif: g.b('transformer', { s: 0.1, r: 20 }, { motif: g.b('tour', { forme: 'SQUARE', raison: 0.5 }) }) });
+  g.sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: g.b('medaillon', {}, { motif: m }) });
+  const r = developpePourImage(compileGraphe(propre(g)), { graine: 1, largeur: 300, hauteur: 300 });
+  return Array.from({ length: r.nTours }, (_, i) => r.tours.slice(i * TAILLE_TOUR, i * TAILLE_TOUR + 6));
+}
+
+test('Répéter en grille : colonnes × lignes, centrée', () => {
+  const M = unMotif('grilleMotif', { colonnes: 3, lignes: 2, dx: 1, dy: 0.5, centrer: true });
+  assert.equal(M.length, 6);
+  const xs = [...new Set(M.map(m => Math.round(m[4] * 1e4) / 1e4))].sort((a, b) => a - b);
+  const ys = [...new Set(M.map(m => Math.round(m[5] * 1e4) / 1e4))].sort((a, b) => a - b);
+  assert.deepEqual(xs, [-1, 0, 1]);
+  assert.deepEqual(ys, [-0.25, 0.25]);
+});
+
+test('Placer aux sommets : sur un cercle, orientées ou non', () => {
+  const orientees = unMotif('sommets', { nombre: 5, rayon: 0.7, orienter: true });
+  const droites = unMotif('sommets', { nombre: 5, rayon: 0.7, orienter: false });
+  for (const M of [orientees, droites]) {
+    assert.equal(M.length, 5);
+    for (const m of M) assert.ok(Math.abs(Math.hypot(m[4], m[5]) - 0.7) < 1e-6);
+  }
+  const angles = M => new Set(M.map(m => Math.round(Math.atan2(m[1], m[0]) * 1e4)));
+  assert.equal(angles(orientees).size, 5, 'orientées : cinq orientations');
+  assert.equal(angles(droites).size, 1, 'non orientées : toutes comme l\'original');
+});

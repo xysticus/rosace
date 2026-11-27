@@ -26,6 +26,10 @@ export const BOITES = {
     reglages: { nombre: 6, pas: 60, decalage: 0, identiques: false } },
   ligne: { titre: 'Répéter en ligne', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { nombre: 4, x: 1, y: 0, identiques: false } },
+  grilleMotif: { titre: 'Répéter en grille', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
+    reglages: { colonnes: 3, lignes: 3, dx: 1, dy: 1, centrer: true } },
+  sommets: { titre: 'Placer aux sommets', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif',
+    reglages: { nombre: 3, rayon: 0.5, decalage: 0, orienter: true } },
   miroir: { titre: 'Miroir', famille: 'placer', entrees: { motif: 'motif' }, sortie: 'motif', reglages: { angle: 0 } },
   empiler: { titre: 'Empiler', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: {} },
   hasard: { titre: 'Au hasard', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: { poids: [] } },
@@ -250,6 +254,19 @@ function appelsDe(G, id, ctx, version) {
     }
     case 'ligne':
       return repete(G, id, ctx, version, { n: v('nombre'), t: sansZeros({ x: v('x'), y: v('y') }), ...(R.identiques ? { memeGraine: true } : {}) }, null);
+    case 'grilleMotif': { // les lignes (en y), puis les colonnes (en x) ; centrée : décalée de la moitié de son étendue
+      const [nc, nl, dx, dy] = [v('colonnes'), v('lignes'), v('dx'), v('dy')];
+      const lignes = repeteAppels(entree(), ctx, version, { n: nl, t: { y: dy } }, null);
+      const centre = R.centrer ? { x: { fois: [-0.5, { plus: [nc, -1] }, dx] }, y: { fois: [-0.5, { plus: [nl, -1] }, dy] } } : null;
+      return repeteAppels(lignes, ctx, version, { n: nc, t: { x: dx } }, centre);
+    }
+    case 'sommets': { // n copies aux sommets d'un polygone de rayon r ; sans « orienter », chaque copie garde son orientation
+      const nb = v('nombre'), pasS = { div: [360, nb] }, d = v('decalage');
+      const [ap] = repeteAppels(entree(), ctx, version, { n: nb, t: { r: pasS } }, d ? { r: d } : null);
+      // posée à la distance r (et contre-tournée) dans la copie elle-même : le rang de copie #i n'est connu que là
+      const pose = [{ x: v('rayon') }, ...(R.orienter ? [] : [{ r: { fois: [-1, { var: '#i' }, pasS] } }])];
+      return [{ ...ap, t: [...pose, ...[].concat(ap.t ?? []).filter(t => Object.keys(t).length)] }];
+    }
     case 'empiler':
       return arr.motifs.flatMap(l => appelsDe(G, l.de, ctx, version));
     case 'presence': { // un seul tirage pour tout le motif : s'il fait plusieurs appels, on le met dans une règle
@@ -265,7 +282,9 @@ function appelsDe(G, id, ctx, version) {
 
 // Répéter : une répétition sur l'appel d'entrée s'il est seul et sans répétition, sinon sur une règle qui le contient.
 function repete(G, id, ctx, version, rep, avant) {
-  let aps = appelsDe(G, arrivees(G, id).motif[0].de, ctx, version);
+  return repeteAppels(appelsDe(G, arrivees(G, id).motif[0].de, ctx, version), ctx, version, rep, avant);
+}
+function repeteAppels(aps, ctx, version, rep, avant) {
   if (aps.length !== 1 || aps[0].repete || aps[0].avant || aps[0].si !== undefined) aps = [transmet({ regle: regleEnveloppe(aps, ctx, version) }, ctx)];
   const ap = { ...aps[0], repete: rep };
   return [avant ? { ...ap, avant } : ap];
