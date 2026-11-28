@@ -229,7 +229,8 @@ class Sortie {
 }
 
 // Développe la grammaire. seuil : taille minimale (en unités du dessin) d'un appel de règle, en dessous de laquelle on ne le
-// développe pas (CFDG : 0,3 pixel). Renvoie { tours (Float32Array), nTours, nPrims, boite, zmin, zmax, coupe }.
+// développe pas (CFDG : 0,3 pixel). Renvoie { tours (Float32Array), nTours, nPrims, boite, zmin, zmax, coupe (false, ou
+// 'formes' | 'regles' : le plafond atteint), charge }.
 // Copies identiques : quand une répétition à même graine ne fait que déplacer, tourner ou refléter (sans changer la taille, la
 // couleur, la couche ni les paramètres), seule la première copie est développée ; les autres sont des matrices C_i = M_i·M₀⁻¹
 // appliquées à toute sa descendance (r.groupes), que le rendu dessine copie par copie. Avec copies: false, tout est déroulé
@@ -271,13 +272,13 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
       n = Math.max(1, Math.min(n, ETAGES_MAX));
       sortie.ajoute(nd.M, tour.P, tour.s, tour.theta, nd.z + tour.zP, tour.dz, nd.c,
         tour.dh, tour.dsat, tour.db, tour.da, n, tour.forme, q, alpha, ch);
-      if (sortie.nDev > maxPrims) { coupe = true; break; } // le plafond porte sur ce que le moteur développe
+      if (sortie.nDev > maxPrims) { coupe = 'formes'; break; } // le plafond porte sur ce que le moteur développe
       continue;
     }
     const versions = gram.regles[nd.regle];
     if (!versions) throw new Error(`règle inconnue : ${nd.regle}`);
     if (!versions.length) continue;
-    if (++noeuds > maxNoeuds) { coupe = true; break; } // garde-fou : récursion qui ne rétrécit pas
+    if (++noeuds > maxNoeuds) { coupe = 'regles'; break; } // garde-fou : récursion qui ne rétrécit pas
     const tire = tireur(nd.g);
     let v = versions[0];
     if (versions.length > 1) {
@@ -398,7 +399,9 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     const z0 = b[o + 14], z1 = z0 + (b[o + 24] - 1) * b[o + 15];
     zmin = Math.min(zmin, z0, z1); zmax = Math.max(zmax, z0, z1);
   }
-  return { tours: sortie.buf.subarray(0, sortie.n * TAILLE_TOUR), nTours: sortie.n, nPrims: sortie.nPrims, boite, zmin, zmax, coupe,
+  // charge : la part du plafond utilisée (formes développées ou règles), pour régler le seuil d'un tableau trop riche
+  const charge = Math.max(sortie.nDev / maxPrims, noeuds / maxNoeuds);
+  return { tours: sortie.buf.subarray(0, sortie.n * TAILLE_TOUR), nTours: sortie.n, nPrims: sortie.nPrims, boite, zmin, zmax, coupe, charge,
     chemins: gram.chemins ?? [], groupes, copies: completes, groupeDe, boitesGroupes };
 }
 
@@ -425,7 +428,11 @@ export function aDesTransparences(r) {
 }
 
 // Développe pour une image de largeur × hauteur pixels : une première passe grossière donne le cadrage (pixels par unité),
-// la seconde applique le seuil de CFDG (0,3 pixel). Renvoie le résultat de developpe() et la vue { cx, cy, ppu }.
+// la seconde applique le seuil de CFDG (0,3 pixel). Renvoie le résultat de developpe(), la vue { cx, cy, ppu } et `detail` :
+// 1, ou le facteur par lequel le seuil a été multiplié pour tenir sous le plafond.
+// Image toujours complète : un tableau trop riche pour le plafond n'est pas coupé (le développement en profondeur ferait
+// disparaître des pans entiers) ; on relève le seuil, ce qui ôte un peu de détail fin partout. Deux passes moins détaillées
+// mesurent comment la charge croît quand le seuil baisse (à peu près une puissance), d'où le seuil qui tient sous le plafond.
 export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims = 3e7 } = {}) {
   const tours = analyse(gram);
   const marge = gram.recadre ? 0 : gram.marge || 0;
@@ -444,8 +451,23 @@ export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx
   }
   const L = boite[2] - boite[0] + 2 * marge, H = boite[3] - boite[1] + 2 * marge;
   const ppu = Math.min(largeur / L, hauteur / H);
-  let r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims });
+  const essai = (f, copies = true) => developpe(gram, { graine, seuil: (seuilPx * f) / ppu, tours, maxPrims, copies });
+  let detail = 1, r = essai(1);
+  if (r.coupe) {
+    let k = 4, a = essai(k);
+    // trop de règles même à ×4 : sans doute une récursion qui ne rétrécit pas, inutile d'insister ; au-delà de ×16 (arrêt à
+    // 4,8 px), le détail se perdrait trop
+    if (a.coupe === 'formes') { k = 16; a = essai(k); }
+    if (!a.coupe) { // sinon, sans doute une récursion qui ne rétrécit pas : on garde l'image coupée, signalée
+      const b = essai(2 * k);
+      const e = a.charge > b.charge && b.charge > 0 ? Math.log2(a.charge / b.charge) : 2;
+      detail = Math.min(k, Math.max(1.1, k * (a.charge / 0.8) ** (1 / Math.max(0.5, e)))); // viser 80 % du plafond
+      r = essai(detail);
+      for (let i = 0; r.coupe && i < 3; i++) { detail = Math.min(k, detail * 1.5); r = essai(detail); }
+      if (r.coupe) { detail = k; r = a; }
+    }
+  }
   // des transparences se trient forme par forme, copies comprises : on déroule alors tout
-  if (r.groupes.length && aDesTransparences(r)) r = developpe(gram, { graine, seuil: seuilPx / ppu, tours, maxPrims, copies: false });
-  return { ...r, vue: { cx: (boite[0] + boite[2]) / 2, cy: (boite[1] + boite[3]) / 2, ppu } };
+  if (r.groupes.length && aDesTransparences(r)) r = essai(detail, false);
+  return { ...r, detail, vue: { cx: (boite[0] + boite[2]) / 2, cy: (boite[1] + boite[3]) / 2, ppu } };
 }

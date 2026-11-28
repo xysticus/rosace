@@ -186,3 +186,16 @@ test('copies identiques : exactement les mêmes formes dessinées qu\'en déroul
     for (let i = 0; i < 4; i++) assert.ok(Math.abs(avec.boite[i] - sans.boite[i]) < 1e-5, `${nom} : cadrage`);
   }
 });
+
+test('image toujours complète : un tableau trop riche pour le plafond relève le seuil au lieu d\'être coupé', async () => {
+  const { OEUVRES_NOEUDS, compileTableau } = await import('../web/exemples_noeuds.js');
+  const g = compileTableau(OEUVRES_NOEUDS['3200']);
+  const r = developpePourImage(g, { graine: 1, largeur: 800, hauteur: 704, maxPrims: 2e6 });
+  assert.equal(r.coupe, false);
+  assert.ok(r.detail > 1, 'seuil relevé');
+  assert.ok(r.charge <= 1 && r.charge > 0.4, `charge ${r.charge}`);
+  // la petite coquille, en haut à droite, est bien là (le développement coupé la perdait la première)
+  assert.ok(r.boite[2] > 1, 'boîte complète');
+  // sans plafond atteint : le seuil d'origine
+  assert.equal(developpePourImage(g, { graine: 1, largeur: 200, hauteur: 176, maxPrims: 2e6 }).detail, 1);
+});

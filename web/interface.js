@@ -147,6 +147,7 @@ function dessine() {
   $('mesures').textContent =
     `${L} × ${H} px · ${r.nTours.toLocaleString('fr')} tours · ${m.instances.toLocaleString('fr')} formes` +
     (r.coupe ? ' · PLAFOND ATTEINT : image incomplète (récursion trop longue ?)' : '') +
+    (r.detail > 1 && !r.coupe ? ` · détail réduit pour tenir sous le plafond (arrêt à ${(0.3 * r.detail).toLocaleString('fr', { maximumFractionDigits: 1 })} px au lieu de 0,3)` : '') +
     `\nmoteur ${(t1 - t0).toFixed(0)} ms · préparation ${m.msPrepa.toFixed(0)} ms · processeur graphique ${m.msGPU.toFixed(0)} ms` +
     (m.transparent ? ' · transparences triées' : '');
   // une tuile périodique : la montrer répétée, pour juger du raccord

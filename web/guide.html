@@ -355,7 +355,10 @@ de voir comment il est construit, puis de le transformer.</p>
 <p>Les règles, les couleurs, les grilles et l'ordre de dessin sont les mêmes ; les tirages au hasard non (le générateur de Context Free est
 différent). « voir l'original » montre l'image de la galerie à côté.</p>
 <h3>L'image est lente ou incomplète.</h3>
-<p>« plafond atteint » sous l'image : une récursion ne rétrécit pas assez (une raison ou une échelle trop proche de 1), ou le tableau est immense.
+<p>Un tableau très riche n'est jamais coupé : s'il dépasse le plafond de formes (grand écran, export), le calcul s'arrête un peu plus tôt
+sur les détails les plus fins, partout à la fois ; « détail réduit » sous l'image le signale (par exemple « arrêt à 0,8 px au lieu de 0,3 »).
+L'export PNG, qui a un plafond plus haut, garde plus de détail.</p>
+<p>« plafond atteint » sous l'image : une récursion ne rétrécit pas assez (une raison ou une échelle trop proche de 1).
 Les copies identiques (symétries, pavages) sont dessinées par le processeur graphique et ne coûtent presque rien.</p>
 <h3>Un message d'erreur rouge apparaît sous l'image.</h3>
 <p>Il dit ce qui ne va pas (dans un graphe, la boîte fautive est en rouge). Si c'est une erreur inattendue, son texte aide à la corriger : envoie-le.</p>
