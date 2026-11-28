@@ -98,6 +98,7 @@ function charge(m, src, graine) {
   if (image) $('original').src = `originaux/${image}`;
   if (!image) $('voirOriginal').checked = false;
   $('original').classList.toggle('cache', !$('voirOriginal').checked);
+  $('renduCF').checked = !!modele.renduCF;
   document.body.classList.toggle('mode-noeuds', !!modele.graphe);
   $('enNoeuds').classList.toggle('cache', !!modele.graphe);
   $('voirGraphe').classList.toggle('cache', !modele.graphe);
@@ -136,20 +137,20 @@ function dessine() {
   try {
     gram = compileTableau(modele);
     editeurNoeuds.erreur(null);
-    r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 12e6 });
+    r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 12e6, toutDerouler: !!modele.renduCF });
   } catch (e) {
     if (e instanceof ErreurGraphe) editeurNoeuds.erreur(e);
     $('mesures').textContent = `Erreur : ${e.message}`;
     return;
   }
   const t1 = performance.now();
-  const m = rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
+  const m = rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: !!modele.renduCF });
   $('mesures').textContent =
     `${L} × ${H} px · ${r.nTours.toLocaleString('fr')} tours · ${m.instances.toLocaleString('fr')} formes` +
     (r.coupe ? ' · PLAFOND ATTEINT : image incomplète (récursion trop longue ?)' : '') +
     (r.detail > 1 && !r.coupe ? ` · détail réduit pour tenir sous le plafond (arrêt à ${(0.3 * r.detail).toLocaleString('fr', { maximumFractionDigits: 1 })} px au lieu de 0,3)` : '') +
     `\nmoteur ${(t1 - t0).toFixed(0)} ms · préparation ${m.msPrepa.toFixed(0)} ms · processeur graphique ${m.msGPU.toFixed(0)} ms` +
-    (m.transparent ? ' · transparences triées' : '');
+    (m.commeCF ? ' · rendu comme Context Free' : m.transparent ? ' · transparences triées' : '');
   // une tuile périodique : la montrer répétée, pour juger du raccord
   const tuile = estTuile(modele);
   $('cadreRaccord').classList.toggle('cache', !tuile);
@@ -332,8 +333,8 @@ async function exportePNG(grand, nom = '') {
     c.width = L; c.height = H;
     if (gl.drawingBufferWidth < L || gl.drawingBufferHeight < H) throw new Error('image trop grande pour ce navigateur');
     const gram = compileTableau(modele);
-    const r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 40e6 });
-    renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
+    const r = developpePourImage(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 40e6, toutDerouler: !!modele.renduCF });
+    renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: !!modele.renduCF });
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     if (!blob) throw new Error('image trop grande pour ce navigateur');
     telecharge(blob, `${nomFichier()}-${nom || `${L}x${H}`}.png`);
@@ -388,6 +389,12 @@ $('resolution').value = lisStockage(CLE_RESOLUTION, 'dpr');
 $('resolution').addEventListener('change', () => { ecrisStockage(CLE_RESOLUTION, $('resolution').value); planifie(); });
 
 $('voirOriginal').addEventListener('change', () => $('original').classList.toggle('cache', !$('voirOriginal').checked));
+// rendu comme Context Free : un réglage du tableau (gardé dans les liens et les fichiers), coché pour les œuvres d'origine
+$('renduCF').addEventListener('change', () => {
+  if ($('renduCF').checked) modele.renduCF = true; else delete modele.renduCF;
+  galerie.invalide(); majListe(); planifie(true);
+  if (modele.graphe) editeurNoeuds.majApercu?.(true);
+});
 
 addEventListener('hashchange', async () => {
   if (location.hash !== (await adresse())) litAdresse();

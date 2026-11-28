@@ -83,8 +83,9 @@ export class Galerie {
       if (jeton !== this.jeton) return; // une autre demande a pris la main
       try {
         const gram = compileTableau(m, v.g);
-        const r = developpePourImage(gram, { graine: graineDeTexte(v.g), largeur: L, hauteur: H, maxPrims: 4e6 });
-        this.rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
+        const cf = !!m.renduCF;
+        const r = developpePourImage(gram, { graine: graineDeTexte(v.g), largeur: L, hauteur: H, maxPrims: 4e6, toutDerouler: cf });
+        this.rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: cf });
         v.toile.getContext('2d').drawImage(this.horsEcran, 0, 0);
       } catch { /* vignette laissée vide */ }
     }

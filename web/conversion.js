@@ -24,7 +24,7 @@ export function enNoeuds(m) {
   range(c.graphe);
   return {
     nom: `${m.nom ?? 'Tableau'} (nœuds)`, graine: m.graine, ...(m.favoris ? { favoris: [...m.favoris] } : {}),
-    ...(m.image ? { image: m.image } : {}), graphe: c.graphe,
+    ...(m.image ? { image: m.image } : {}), ...(m.renduCF ? { renduCF: true } : {}), graphe: c.graphe,
   };
 }
 

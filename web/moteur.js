@@ -433,7 +433,8 @@ export function aDesTransparences(r) {
 // Image toujours complète : un tableau trop riche pour le plafond n'est pas coupé (le développement en profondeur ferait
 // disparaître des pans entiers) ; on relève le seuil, ce qui ôte un peu de détail fin partout. Deux passes moins détaillées
 // mesurent comment la charge croît quand le seuil baisse (à peu près une puissance), d'où le seuil qui tient sous le plafond.
-export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims = 3e7 } = {}) {
+// toutDerouler : tout dérouler, sans copies identiques (le rendu comme Context Free dessine tout dans l'ordre des z).
+export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims = 3e7, toutDerouler = false } = {}) {
   const tours = analyse(gram);
   const marge = gram.recadre ? 0 : gram.marge || 0;
   let boite;
@@ -451,7 +452,7 @@ export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx
   }
   const L = boite[2] - boite[0] + 2 * marge, H = boite[3] - boite[1] + 2 * marge;
   const ppu = Math.min(largeur / L, hauteur / H);
-  const essai = (f, copies = true) => developpe(gram, { graine, seuil: (seuilPx * f) / ppu, tours, maxPrims, copies });
+  const essai = (f, copies = !toutDerouler) => developpe(gram, { graine, seuil: (seuilPx * f) / ppu, tours, maxPrims, copies });
   let detail = 1, r = essai(1);
   if (r.coupe) {
     let k = 4, a = essai(k);
@@ -468,6 +469,6 @@ export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx
     }
   }
   // des transparences se trient forme par forme, copies comprises : on déroule alors tout
-  if (r.groupes.length && aDesTransparences(r)) r = essai(detail, false);
+  if (!toutDerouler && r.groupes.length && aDesTransparences(r)) r = essai(detail, false);
   return { ...r, detail, vue: { cx: (boite[0] + boite[2]) / 2, cy: (boite[1] + boite[3]) / 2, ppu } };
 }

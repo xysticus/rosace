@@ -196,7 +196,7 @@ function seashellove() {
 
 // Les œuvres d'origine décrites par un graphe (elles s'ajoutent à celles de modele.js, décrites par panneaux).
 export const OEUVRES_NOEUDS = {
-  3200: { nom: 'Seashellove en négatif', fichier: 'seashellovePyramixNegative.cfdg', image: 'full_3200.jpg', graine: '3200', graphe: seashellove() },
+  3200: { nom: 'Seashellove en négatif', fichier: 'seashellovePyramixNegative.cfdg', image: 'full_3200.jpg', graine: '3200', renduCF: true, graphe: seashellove() },
 };
 
 export const EXEMPLES_NOEUDS = {

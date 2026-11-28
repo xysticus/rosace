@@ -8,6 +8,12 @@
 // avec le test LEQUAL, et les instances sont dessinées dans l'ordre de création : à z égal, la dernière créée l'emporte.
 // C'est exact pour les formes opaques. Dès qu'une forme est transparente, le tampon de profondeur ne convient plus (une forme
 // presque transparente cacherait celles de z inférieur dessinées après elle) : on trie alors toutes les instances.
+//
+// Rendu « comme Context Free » (option) : Context Free peint avec AGG, qui mélange chaque forme au pixel selon la part qu'elle en
+// couvre, l'une après l'autre (c ← c + (couleur − c) × couverture). Pour des milliers de formes plus petites qu'un pixel,
+// emboîtées, ce mélange successif fonce les détails (les petites rosaces de ses œuvres), là où une moyenne exacte (notre
+// anticrénelage) donne un gris uniforme. On l'imite : tout est dessiné dans l'ordre des z, et une forme de moins de SEUIL_CF
+// pixels devient une tache de 2 × 2 pixels (poids bilinéaires autour de son centre) dont l'opacité vaut sa surface en pixels.
 
 import { TAILLE_TOUR, FORMES, ANNULAIRES } from './moteur.js';
 import { geometrieChemin } from './chemins.js';
@@ -47,6 +53,14 @@ export const GABARITS = (() => {
   };
 })();
 for (const g of Object.values(GABARITS)) if (g.length / 2 > MAX_GABARIT) throw new Error('gabarit trop long');
+// aire de chaque forme dans le carré unité (pour l'opacité d'une tache) ; un chemin : une moitié de son carré, à peu près
+const AIRES = { [FORMES.TRIANGLE]: Math.sqrt(3) / 4, [FORMES.SQUARE]: 1, [FORMES.CIRCLE]: Math.PI / 4, [FORMES.CHEMIN]: 0.5 };
+for (const [f, g] of Object.entries(GABARITS)) {
+  let a = 0;
+  for (let i = 0; i < g.length; i += 6) a += Math.abs((g[i + 2] - g[i]) * (g[i + 5] - g[i + 1]) - (g[i + 4] - g[i]) * (g[i + 3] - g[i + 1])) / 2;
+  AIRES[f] = a;
+}
+const SEUIL_CF = 2; // pixels : en dessous, une forme est peinte en tache (rendu comme Context Free)
 const PAQUET = 1 << 18; // instances par appel de dessin (évite les très longs appels, mal tolérés sur téléphone)
 
 const VS = `#version 300 es
@@ -61,8 +75,13 @@ uniform vec2 uGab[${MAX_GABARIT}];
 uniform sampler2D uChemins; // sommets des chemins : [cx, cy, ox, oy] (ligne médiane, décalage en demi-épaisseurs)
 uniform int uDebut;         // premier sommet du chemin dessiné
 uniform vec3 uCopieA, uCopieB; // la copie dessinée (groupe de copies identiques) : x' = A·(x, y, 1), y' = B·(x, y, 1)
+uniform int uCF;            // 1 : rendu comme Context Free (petites formes en taches)
+uniform float uPpu;         // pixels par unité
+uniform float uAire;        // aire de la forme dans le carré unité (triangle, carré, cercle, gabarit, chemin)
+uniform vec2 uTaille;       // largeur, hauteur de l'image en pixels
 in uvec2 aInst;         // tour, étage
 out vec4 vCouleur;
+flat out vec3 vTache;   // tache : centre (pixels de la fenêtre), opacité ; z < 0 : forme ordinaire
 
 vec4 lit(int t, int j) { int i = t * ${TEXELS_TOUR} + j; return texelFetch(uTours, ivec2(i % ${LARGEUR_TEX}, i / ${LARGEUR_TEX}), 0); }
 
@@ -94,8 +113,8 @@ void main() {
   int t = int(aInst.x);
   float k = float(aInst.y);
   vec4 t0 = lit(t, 0), t1 = lit(t, 1), t2 = lit(t, 2), t3 = lit(t, 3), t4 = lit(t, 4), t5 = lit(t, 5), t6 = lit(t, 6), t7 = lit(t, 7);
-  vec2 p;
-  float e = pow(t3.x, k), a = t3.y * k;
+  vec2 p, c0 = vec2(0.0); // c0 : centre de la forme (pour une tache)
+  float e = pow(t3.x, k), a = t3.y * k, e0 = e, aire = uAire * e * e, taillePx = t6.z * e * uPpu;
   if (uForme == ${FORMES.ANNEAU} || uForme == ${FORMES.ARC}) {
     // anneau ou arc : quadrilatères successifs ; une tour l'amincit vers sa ligne médiane (relief)
     int seg = gl_VertexID / 6, c = gl_VertexID - seg * 6;
@@ -105,16 +124,20 @@ void main() {
     float a0 = uForme == ${FORMES.ARC} ? -t7.x : 0.0, a1 = uForme == ${FORMES.ARC} ? t7.x : 6.28318530718;
     float ang = a0 + (a1 - a0) * float(seg + ds) / float(${SEGMENTS_ANNEAU});
     p = (ext ? milieu + demi : milieu - demi) * vec2(cos(ang), sin(ang));
+    aire = (a1 - a0) * milieu * 2.0 * demi; taillePx = t6.z * uPpu;
     e = 1.0;
   } else if (uForme == ${FORMES.CHEMIN}) {
     // chemin : tracé, il s'amincit vers sa ligne médiane ; rempli, il se resserre vers son centre de gravité (relief)
     int iv = uDebut + gl_VertexID;
     vec4 v = texelFetch(uChemins, ivec2(iv % ${LARGEUR_TEX}, iv / ${LARGEUR_TEX}), 0);
     p = t7.x > 0.5 ? v.xy + v.zw * (t6.w * e) : t7.zw + (v.xy - t7.zw) * e;
+    if (t7.x > 0.5) { aire = uAire * e; taillePx = t6.z * uPpu; } else c0 = t7.zw;
     e = 1.0;
   } else {
     p = sommet(gl_VertexID);
   }
+  bool tache = uCF == 1 && taillePx < ${SEUIL_CF.toFixed(1)};
+  if (tache) p = c0;
   // P
   p = vec2(t1.z * p.x + t2.x * p.y + t2.z, t1.w * p.x + t2.y * p.y + t2.w);
   // Tᵏ
@@ -123,7 +146,16 @@ void main() {
   p = vec2(t0.x * p.x + t0.z * p.y + t1.x, t0.y * p.x + t0.w * p.y + t1.y);
   p = vec2(dot(uCopieA, vec3(p, 1.0)), dot(uCopieB, vec3(p, 1.0)));
   float z = t3.z + k * t3.w;
-  gl_Position = vec4((p - uVue.xy) * uVue.zw, (uZ.x - z) * uZ.y * 2.0 - 1.0, 1.0);
+  vec2 clip = (p - uVue.xy) * uVue.zw;
+  vTache = vec3(0.0, 0.0, -1.0);
+  if (tache) {
+    // un triangle qui couvre le carré de 2 × 2 pixels autour du centre (les sommets suivants sont confondus)
+    vec2 decale = gl_VertexID == 1 ? vec2(3.3, -1.1) : gl_VertexID == 2 ? vec2(-1.1, 3.3) : gl_VertexID == 0 ? vec2(-1.1) : vec2(0.0);
+    float aPx = aire * t6.z * t6.z * uPpu * uPpu; // la surface de la forme, en pixels
+    vTache = vec3((clip * 0.5 + 0.5) * uTaille, min(1.0, aPx));
+    clip += decale * 2.0 / uTaille;
+  }
+  gl_Position = vec4(clip, (uZ.x - z) * uZ.y * 2.0 - 1.0, 1.0);
   float h = mod(t4.x + k * t5.x, 360.0);
   vCouleur = vec4(hsb(h, derive(t4.y, t5.y, k), derive(t4.z, t5.z, k)), derive(t4.w, t5.w, k));
 }`;
@@ -131,8 +163,15 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec4 vCouleur;
+flat in vec3 vTache;
 out vec4 couleur;
-void main() { couleur = vCouleur; }`;
+void main() {
+  if (vTache.z < 0.0) { couleur = vCouleur; return; }
+  vec2 d = abs(gl_FragCoord.xy - vTache.xy);
+  float w = max(0.0, 1.0 - d.x) * max(0.0, 1.0 - d.y);
+  if (w <= 0.0) discard;
+  couleur = vec4(vCouleur.rgb, vCouleur.a * vTache.z * w);
+}`;
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -153,7 +192,7 @@ export class RenduGL {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
-    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab', 'uChemins', 'uDebut', 'uCopieA', 'uCopieB']
+    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab', 'uChemins', 'uDebut', 'uCopieA', 'uCopieB', 'uCF', 'uPpu', 'uAire', 'uTaille']
       .map(n => [n, gl.getUniformLocation(prog, n)]));
     this.texChemins = gl.createTexture();
     this.cacheChemins = new Map(); // découpages des chemins, par définition et finesse
@@ -161,8 +200,9 @@ export class RenduGL {
     this.vao = gl.createVertexArray();
   }
 
-  // r : résultat de developpePourImage ; fond : { r, g, b } dans [0, 1].
-  dessine(r, fond) {
+  // r : résultat de developpePourImage ; fond : { r, g, b } dans [0, 1] ; commeCF : rendu comme Context Free (r doit alors
+  // être entièrement déroulé, sans copies identiques : developpePourImage(…, { toutDerouler: true })).
+  dessine(r, fond, { commeCF = false } = {}) {
     const gl = this.gl, W = this.canvas.width, H = this.canvas.height;
     const t0 = performance.now();
 
@@ -190,6 +230,7 @@ export class RenduGL {
       total += T[o + 24];
       if (T[o + 19] < 1 || T[o + 23] !== 0) transparent = true;
     }
+    if (commeCF) transparent = true; // dessin dans l'ordre des z, sans tampon de profondeur
     const inst = new Uint32Array(2 * total), plages = [];
     if (!transparent) {
       let p = 0;
@@ -209,24 +250,36 @@ export class RenduGL {
         }
       }
     } else {
-      // clé = z quantifié (1/16) puis rang de création, rangée dans un flottant 64 bits : tri natif, rapide
-      const K = 2 ** Math.ceil(Math.log2(total + 1));
-      const zq0 = Math.round(r.zmin * 16);
-      const cles = new Float64Array(total), tourDe = new Uint32Array(total), etageDe = new Uint32Array(total);
-      let i = 0;
+      // ordre : z quantifié (1/16), puis rang de création. Tri par paquets (comptage, stable) en une passe ; si les z s'étalent
+      // trop, clé dans un flottant 64 bits et tri natif
+      const zq = new Int32Array(total), tourDe = new Uint32Array(total), etageDe = new Uint32Array(total);
+      let i = 0, zqMin = Infinity, zqMax = -Infinity;
       for (let t = 0; t < r.nTours; t++) {
         const o = t * TAILLE_TOUR;
         if (!visible(o)) continue;
         const z0 = T[o + 14], dz = T[o + 15];
         for (let k = 0, n = T[o + 24]; k < n; k++, i++) {
-          cles[i] = (Math.round((z0 + k * dz) * 16) - zq0) * K + i;
-          tourDe[i] = t; etageDe[i] = k;
+          const q = Math.round((z0 + k * dz) * 16);
+          zq[i] = q; tourDe[i] = t; etageDe[i] = k;
+          if (q < zqMin) zqMin = q;
+          if (q > zqMax) zqMax = q;
         }
       }
-      cles.sort();
+      const ordre = new Uint32Array(total);
+      if (total && zqMax - zqMin < 1 << 22) {
+        const compte = new Uint32Array(zqMax - zqMin + 2);
+        for (let j = 0; j < total; j++) compte[zq[j] - zqMin + 1]++;
+        for (let b = 1; b < compte.length; b++) compte[b] += compte[b - 1];
+        for (let j = 0; j < total; j++) ordre[compte[zq[j] - zqMin]++] = j;
+      } else if (total) {
+        const K = 2 ** Math.ceil(Math.log2(total + 1)), cles = new Float64Array(total);
+        for (let j = 0; j < total; j++) cles[j] = (zq[j] - zqMin) * K + j;
+        cles.sort();
+        for (let j = 0; j < total; j++) ordre[j] = cles[j] % K;
+      }
       let formeCourante = -1;
       for (let j = 0; j < total; j++) {
-        const rang = cles[j] % K, t = tourDe[rang], f = cle(t * TAILLE_TOUR);
+        const rang = ordre[j], t = tourDe[rang], f = cle(t * TAILLE_TOUR);
         inst[2 * j] = t; inst[2 * j + 1] = etageDe[rang];
         if (f !== formeCourante) { plages.push({ forme: f, debut: j, n: 0 }); formeCourante = f; }
         plages[plages.length - 1].n++;
@@ -245,6 +298,9 @@ export class RenduGL {
     const { cx, cy, ppu } = r.vue;
     gl.uniform4f(this.u.uVue, cx, cy, (2 * ppu) / W, (2 * ppu) / H);
     gl.uniform2f(this.u.uZ, r.zmax, 1 / (r.zmax - r.zmin + 1));
+    gl.uniform1i(this.u.uCF, commeCF ? 1 : 0);
+    gl.uniform1f(this.u.uPpu, ppu);
+    gl.uniform2f(this.u.uTaille, W, H);
     gl.bindVertexArray(this.vao);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribDivisor(0, 1);
@@ -260,6 +316,7 @@ export class RenduGL {
     let dessinees = 0;
     for (const { forme, debut, n, groupe = -1 } of plages) {
       let nSommets = sommets[forme];
+      gl.uniform1f(this.u.uAire, AIRES[forme >= 100 ? FORMES.CHEMIN : forme] ?? 0.5);
       if (forme >= 100) { // un chemin
         const c = chemins.get(forme);
         gl.uniform1i(this.u.uForme, FORMES.CHEMIN);
@@ -285,7 +342,7 @@ export class RenduGL {
     // attend la fin du dessin pour le chronométrer
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const t2 = performance.now();
-    return { instances: dessinees, transparent, plages: plages.length, msPrepa: t1 - t0, msGPU: t2 - t1 };
+    return { instances: dessinees, transparent, commeCF, plages: plages.length, msPrepa: t1 - t0, msGPU: t2 - t1 };
   }
 }
 

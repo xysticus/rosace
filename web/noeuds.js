@@ -830,8 +830,9 @@ export class EditeurNoeuds {
         const cote = Math.round(Math.min(toile.clientWidth || 300, 400) * Math.min(devicePixelRatio || 1, 2));
         this.horsEcran.width = this.horsEcran.height = toile.width = toile.height = cote;
         const gram = compileGraphe(this.grapheApercu(this.selection), this.modele.graine ?? '');
-        const r = developpePourImage(gram, { graine: graineDeTexte(this.modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 3e6 });
-        this.renduApercu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)));
+        const cf = !!this.modele.renduCF;
+        const r = developpePourImage(gram, { graine: graineDeTexte(this.modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 3e6, toutDerouler: cf });
+        this.renduApercu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: cf });
         toile.getContext('2d').drawImage(this.horsEcran, 0, 0);
         this.texteApercu.textContent = `aperçu : ${r.nTours.toLocaleString('fr')} tours${r.coupe ? ' (plafond atteint)' : ''}`;
       } catch (e) {
