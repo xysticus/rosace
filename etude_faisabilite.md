@@ -1,6 +1,8 @@
 # Rosace : étude de faisabilité
 
-Écrit le 2026-11-27, complété le même jour avec les 5 fichiers `.cfdg` et leurs images.
+Écrit le 2026-11-27, complété le même jour avec les 5 fichiers `.cfdg` et leurs images. Mis à jour le 2026-11-28 : une sixième
+œuvre (section 1), la comparaison avec Context Free lui-même et le rendu « comme Context Free » (section 9), l'organisation
+réelle des fichiers (section 7).
 
 But : un framework JavaScript, sans installation, qui tourne dans Firefox (ordinateur) et sur téléphone, pour
 recréer des **tableaux de médaillons à symétrie centrale** à la manière des designs faits autrefois avec Context
@@ -18,8 +20,12 @@ Obligatoire : retrouver les 5 œuvres de la galerie ; ajouter un exemple de floc
 | 3175 | `FloconsAlignes5(1).cfdg` | `full_3175.jpg` | CFDG 2 | 6 × 6, pas 1,2 | blanc |
 | 3182 | `TableauFroid2.cfdg` | `full_3182.jpg` | CFDG 3 | 4 × 4, pas 1 | noir |
 | 3189 | `FleursDesChamps2.cfdg` | `full_3189.jpg` | CFDG 3 | 3 × 3, pas 1 | noir |
+| 3200 | `seashellovePyramixNegative.cfdg` | `full_3200.jpg` | CFDG 3 | aucune (une seule composition) | blanc |
 
-Correspondances établies d'après la grille et le fond de chaque image. Les fichiers 1550, 3174 et 3175 citent
+Correspondances établies d'après la grille et le fond de chaque image. La sixième, 3200 (ajoutée le 2026-11-28), sort du
+cadre des tableaux de médaillons : une coquille en spirale qui se ramifie sans fin (deux récursions imbriquées, sans hasard),
+variation sur *seashelllove* de minimaleye (n° 3197). Elle est décrite par un graphe de boîtes (voir `etude_noeuds.md`) et
+posée dans un tableau en grille de 1 × 1. Les fichiers 1550, 3174 et 3175 citent
 leur source : « Tower principles borrowed from id #1288, *Voronoi*, by AK, July 2008 ». Il faudra garder cette
 mention dans le README.
 
@@ -161,9 +167,10 @@ Ce qui est acquis :
 **Téléphone : validé** (2026-11-27). Sur le téléphone de l'auteur, tout fonctionne et le rendu est immédiat, 3189 compris : l'allègement
 des appels de dessin pour les transparences n'est pas nécessaire pour l'instant.
 
-Écarts connus avec Context Free, sans effet visible jusqu'ici : CFDG développe d'abord les formes les plus grandes, donc
-à z égal ses petites formes passent devant les grandes ; ici, l'ordre de création suit l'ordre d'écriture, en profondeur.
-Les marges autour de la grille sont réglées à la main par œuvre (`marge` dans `prereglages.js`).
+Écarts connus avec Context Free à cette date, jugés sans effet visible : CFDG développe d'abord les formes les plus grandes,
+donc à z égal ses petites formes passent devant les grandes ; ici, l'ordre de création suit l'ordre d'écriture, en profondeur.
+Les marges autour de la grille sont réglées à la main par œuvre (`marge` dans `modele.js`). *Le premier écart s'est révélé
+visible sur les halos de 3189, et l'anticrénelage en cachait un autre : voir la section 9.*
 
 ## 6. Le flocon à branches (nouvel exemple)
 
@@ -173,39 +180,52 @@ réduites, et ainsi de suite (récursion), avec longueur et angle légèrement t
 moteur, avec une brique de plus : le miroir (`flip`) pour la symétrie de chaque branche. Il sert aussi à vérifier
 que le moteur n'est pas enfermé dans le modèle des cinq premières œuvres.
 
-## 7. Organisation proposée (comme braid-blackboard)
+## 7. Organisation (comme braid-blackboard)
+
+Proposée le 2026-11-27, telle qu'elle est le 2026-11-28 :
 
 ```
 rosace/
-  README.md, LICENSE, LICENCES.md, etude_faisabilite.md
-  exemples/cfdg/            les 5 fichiers d'origine
-  exemples/imgs/            les 5 rendus de la galerie (référence)
+  README.md, LICENSE, LICENCES.md, LICENSE-CC-BY-4.0.md
+  etude_faisabilite.md, etude_noeuds.md, etude_chemins_symetries.md
+  exemples/cfdg/            les 6 fichiers d'origine
+  exemples/imgs/            les 6 rendus de la galerie (référence)
   web/
-    index.html, rosace.css
-    moteur.js               grammaire, versions pondérées, couleurs HSBA, générateur à graine → liste de tours
-    rendu_gl.js             WebGL 2 instancié (tours déroulées par le processeur graphique)
-    rendu_2d.js             repli Canvas 2D, export PNG
-    travail.js              Web Worker (expansion, tri)
-    interface.js            panneaux, adresse, préréglages
-    prereglages.js          les 5 œuvres + le flocon à branches
+    index.html, rosace.css, guide.html (et ses captures, guide/)
+    moteur.js               grammaire, versions pondérées, couleurs HSBA, hasard positionnel → liste de tours
+    rendu_gl.js             WebGL 2 instancié (tours déroulées par le processeur graphique), rendu comme Context Free
+    calcul.js               Web Worker : le calcul d'une image hors du fil de la page
+    modele.js               le modèle « en panneaux » et sa compilation ; les 5 œuvres en grille, les exemples
+    editeur.js, valeurs.js  les panneaux de réglage
+    graphe.js, noeuds.js    le graphe de boîtes : sa traduction en grammaire, son éditeur
+    exemples_noeuds.js      les exemples en graphe et l'œuvre 3200
+    conversion.js           « Ouvrir en nœuds » : un tableau des panneaux traduit en graphe
+    chemins.js, symetries.js  chemins SVG ; groupes de symétrie, papiers peints, frises
+    interface.js, galerie.js, partage.js, dialogue.js
+    essais.html             essais de l'éditeur dans le navigateur
     deploie.sh, publie.sh   (deploie.conf ignoré par git)
-  tests/                    node --test : empreinte de chaque préréglage + graine
+  tests/                    node --test : moteur, modèle, graphe, chemins, symétries, syntaxe des modules
   .github/workflows/        publication GitHub Pages
 ```
 
-- JavaScript en modules, **sans dépendance ni étape de construction** : on ouvre `index.html` et ça marche.
+Pas de `rendu_2d.js` : le repli Canvas 2D n'a jamais été nécessaire (WebGL 2 est là partout où l'on a essayé). Les
+préréglages sont dans `modele.js` et `exemples_noeuds.js` plutôt que dans un `prereglages.js`.
+
+- JavaScript en modules, **sans dépendance ni étape de construction** : un petit serveur local suffit (les modules ne se
+  chargent pas depuis `file://`).
 - Dépôt git local, poussé sur GitHub (commits signés `xysticus`) et sur le serveur personnel, avec `git publie`
   et un `deploie.conf` local ignoré par git, comme pour braid-blackboard.
 
 ## 8. Étapes
 
 1. **Moteur** : grammaire JSON, versions pondérées, transformations, couleurs relatives exactes, z, graine ; sortie =
-   liste de tours. Tests de reproductibilité. Traduction de 3174 en JSON à la main.
-2. **Prototype de rendu WebGL 2** de 3174 ; mesures ordinateur et téléphone ; comparaison avec `full_3174.jpg`.
-3. Les quatre autres œuvres (dont 3189 et son tri pour les transparences) ; graines figées.
-4. Interface en cinq panneaux (téléphone d'abord : panneau repliable sous l'image) ; état dans l'adresse.
-5. Flocon à branches.
-6. Export PNG haute définition, Worker, rendu progressif ; publication.
+   liste de tours. Tests de reproductibilité. Traduction de 3174 en JSON à la main. *Fait.*
+2. **Prototype de rendu WebGL 2** de 3174 ; mesures ordinateur et téléphone ; comparaison avec `full_3174.jpg`. *Fait.*
+3. Les quatre autres œuvres (dont 3189 et son tri pour les transparences) ; graines figées. *Fait.*
+4. Interface en cinq panneaux (téléphone d'abord : panneau repliable sous l'image) ; état dans l'adresse. *Fait.*
+5. Flocon à branches. *Fait.*
+6. Export PNG haute définition, Worker, rendu progressif ; publication. *Fait, sauf le rendu progressif : le calcul se fait
+   dans un Worker (2026-11-28), l'image précédente reste affichée et un petit anneau tourne pendant le calcul, ce qui suffit.*
 
 ### 8 bis. L'interface d'édition (2026-11-27)
 
@@ -255,20 +275,78 @@ relief les amincit vers leur ligne médiane au lieu de les rétrécir) ; opérat
 appels conditionnels (`si`) ; listes d'ajustements appliqués dans l'ordre ; règle tirée au sort ; couleurs absolues (hx, satx,
 bx, ax). Coût : 20 rosaces ≈ 6 000 tours, 50 ms.
 
-## 9. Conclusion
+### 8 quinquies. Nœuds, chemins, symétries (2026-11-27 et 28)
 
-**Faisable.** Les cinq œuvres utilisent un sous-ensemble réduit et homogène de CFDG (trois primitives, des tours en
+Au-delà des panneaux, chacun avec sa propre étude :
+
+- **le graphe de boîtes** (`etude_noeuds.md`), à la manière des Geometry Nodes : un tableau se compose en reliant des boîtes
+  (sources, placements, combinaisons, récursion, groupes, sorties), traduites dans la même grammaire. « Ouvrir en nœuds »
+  traduit n'importe quel tableau des panneaux. Sur téléphone, on ne règle que les boîtes, en liste ;
+- **les chemins SVG et les groupes de symétrie** (`etude_chemins_symetries.md`) : formes libres remplies ou tracées, symétries
+  Cn et Dn, les 17 papiers peints, les 7 frises, tuile périodique.
+
+## 9. Fidélité à Context Free : la comparaison avec le logiciel (2026-11-28)
+
+Le prototype avait été jugé à l'œil contre les images de la galerie. La sixième œuvre (3200) a montré la limite : ses petites
+coquilles étaient des éventails gris là où l'original montre des rosaces rondes à bord sombre. Context Free 3.5.1 a été compilé
+depuis ses sources (`cfdg` en ligne de commande, qui lit aussi les fichiers CFDG 2) pour comparer pour de bon. Sa sortie SVG
+donne chaque forme, dans l'ordre de dessin, avec sa couleur et son opacité : on peut la confronter forme par forme à notre
+développement.
+
+**Le moteur est fidèle.** À la même échelle, mêmes formes (1 010 326 contre 1 010 331 pour 3200 ; 102 788 des deux côtés pour
+un médaillon de 3189 au hasard fixé), mêmes couleurs, mêmes `z`, même arrêt à 0,3 pixel. Le code de Context Free (versions 2.2
+et 3.4) confirme les choix de la section 3 : `s` à une valeur ne change pas `z` ; tri par `z`, puis ordre d'émission.
+
+**Les écarts étaient dans la peinture des pixels :**
+
+- **le mélange par couverture.** Context Free peint avec AGG : chaque forme se mélange au pixel selon la part qu'elle en
+  couvre, l'une après l'autre (c ← c + (couleur − c) × couverture). Pour des milliers de formes emboîtées plus petites qu'un
+  pixel, ce mélange successif fonce les détails ; notre anticrénelage (une moyenne exacte) donnait un gris uniforme. Prouvé en
+  peignant les formes de Context Free lui-même des deux façons ;
+- **l'ordre à `z` égal.** Context Free développe toujours la plus grande forme en premier ; à `z` égal, la plus petite finit
+  dessus. Avec des `z` entiers (1 par étage de tour, 100 par niveau), les égalités entre niveaux d'une récursion sont fréquentes,
+  et l'ordre de création faisait l'inverse : sans effet sur les formes opaques, mais il inversait la teinte dominante des halos
+  transparents de 3189. L'ordre « `z`, puis taille décroissante » reproduit 97,8 % de la séquence de `cfdg` (10 % avant) ;
+- **l'arithmétique sur 8 bits.** Opacité et canaux arrondis au 1/255, couleur prémultipliée : pour des couches d'opacité
+  0,003, seuls les canaux forts laissent une trace. Effet léger.
+
+**Le rendu « comme Context Free »** (`rendu_gl.js`) imite les trois : tout est dessiné dans l'ordre (z, taille décroissante),
+trié par paquets en temps linéaire ; une forme de moins d'un pixel devient une tache de 2 × 2 pixels dont l'opacité vaut sa
+surface ; une plus grande reçoit, pixel par pixel, la part qu'elle en couvre, tirée de la distance au bord de la forme entière ;
+le mélange suit l'arithmétique d'AGG. Comparé à `cfdg` à 800 et 2 066 px, même aspect, à peine plus clair (gris moyen 190
+contre 186). C'est le rendu par défaut de tous les tableaux ; une case permet de revenir au rendu ordinaire.
+
+**Ce que la comparaison n'a pas changé :** les tirages au hasard diffèrent toujours de ceux de la galerie (générateur
+différent), et `cfdg` cadre certaines œuvres avec de grandes marges (un réglage de rendu ; notre cadrage colle mieux aux images
+de la galerie).
+
+**Le volume, revu.** Les estimations de la section 5 tiennent pour les cinq tableaux. 3200 en demande davantage : 10,5 millions
+de formes à 800 px, 38 millions à 2 000 px. Le moteur garde donc un plafond, mais l'image n'est plus jamais coupée (le
+développement en profondeur faisait disparaître des pans entiers) : deux sondes rapides, moins détaillées (seuil × 8 et × 4),
+mesurent comment le travail croît, et le seuil d'arrêt est relevé d'emblée juste assez (par exemple 0,8 pixel au lieu de 0,3
+pour 3200 en 2 000 px). Le calcul se fait dans un Web Worker. Pour 3200 à 900 px : moteur 0,65 s, préparation 0,36 s,
+processeur graphique 0,08 s. La parallélisation (plusieurs Workers, une branche de l'arbre chacun) est possible grâce au
+hasard positionnel, mais sans besoin pour l'instant.
+
+## 10. Conclusion
+
+**Faisable, et fait.** Les cinq œuvres utilisent un sous-ensemble réduit et homogène de CFDG (trois primitives, des tours en
 dégradé, des couronnes, une récursion à versions pondérées, une grille). Il se traduit directement en JavaScript,
-et il fournit tout naturellement le vocabulaire de l'interface.
+et il fournit tout naturellement le vocabulaire de l'interface. La sixième (3200) montre que le moteur n'y est pas enfermé.
 
-Le seul vrai risque est **la performance** : 1 à 2,5 millions de formes par tableau. Le rendu par tours instanciées
-en WebGL 2 y répond sur le papier ; il faut le confirmer tout de suite par un prototype mesuré sur téléphone.
-La fidélité aux images d'origine sera celle du style (mêmes règles, mêmes couleurs, même ordre de dessin), avec une
-graine figée par préréglage, mais pas celle des tirages exacts.
+Le risque de **performance** est levé : le rendu par tours instanciées en WebGL 2 tient 1 à 10 millions de formes, sur
+ordinateur comme sur téléphone. La fidélité aux images d'origine, d'abord celle du style (mêmes règles, mêmes couleurs, même
+ordre de dessin), va maintenant jusqu'à la façon de peindre les pixels, vérifiée contre Context Free lui-même ; seuls les
+tirages exacts diffèrent.
 
 ## Questions ouvertes
 
-- Ces œuvres sont-elles les tiennes, et peut-on mettre les `.cfdg` et les images dans le dépôt public (avec la
-  mention de *Voronoi*, #1288, par AK) ? Sous quelle licence ?
-- Le flocon à branches : la proposition de la section 6 te convient-elle, ou as-tu une image en tête ?
-- Nom du dépôt GitHub : `rosace` ?
+Les trois questions du 2026-11-27 sont réglées : les œuvres sont de l'auteur, publiées sous licence CC BY 4.0 avec la mention
+de *Voronoi* (n° 1288, par AK) et de *seashelllove* (n° 3197, par minimaleye) ; le flocon à branches a été fait d'après le
+tableau « hiver » de poly-ia-test ; le dépôt s'appelle `rosace`.
+
+Restent ouvertes :
+
+- le rendu comme Context Free reste un peu plus clair que `cfdg` (les taches de 2 × 2 pixels étalent les plus petites formes) ;
+- les chemins SVG gardent le rendu ordinaire dans ce mode (pas de distance au bord pour une forme libre) ;
+- un rendu progressif ou parallèle, si un jour un tableau paraît trop lent.
