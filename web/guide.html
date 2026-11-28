@@ -28,6 +28,8 @@
   .guide .essayer { display: inline-block; margin: 2px 0; padding: 2px 10px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent);
     text-decoration: none; font-size: 0.92em; }
   .guide .essayer::before { content: '▶ '; }
+  .guide pre { font: 0.88em ui-monospace, monospace; background: var(--carte); border: 1px solid var(--bord); border-radius: 6px;
+    padding: 8px 12px; overflow-x: auto; }
   .guide .note { border-left: 3px solid var(--accent); padding: 4px 12px; background: var(--carte); border-radius: 0 6px 6px 0; }
   .guide a { color: var(--accent); }
   .guide .retour { float: right; font-size: 0.95em; }
@@ -261,6 +263,34 @@ chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Tableau en g
 Dans un groupe, une boîte <strong>Entrée du groupe</strong> (un nom, une valeur par défaut) ajoute une prise réglable à la boîte du groupe,
 comme dans Blender ; si tu groupes des boîtes qui reçoivent une valeur de l'extérieur, l'entrée est créée toute seule.</p>
 
+<h3 id="recursion">Récursion : une règle qui s'appelle elle-même</h3>
+<p>Comme une règle de Context Free qui se rappelle, un motif peut se redessiner lui-même, en plus petit. Une boîte ne se relie pas à
+elle-même (le graphe refuse les boucles) : l'appel à soi-même passe par deux boîtes.</p>
+<ul>
+  <li><strong>Récursion</strong> : son entrée « corps » reçoit ce que fait la règle à chaque pas.</li>
+  <li><strong>Suite (récursion)</strong> : l'appel à elle-même. Dans ses réglages, choisir la Récursion qu'elle rappelle ; la mettre dans le
+    corps, derrière un <strong>Transformer</strong> qui réduit (échelle &lt; 1), tourne et déplace.</li>
+</ul>
+<p>La règle <code>sea</code> de l'œuvre 3200 :</p>
+<pre>shape sea {
+	compartiment []
+	sea [s .618 r 17.5 x .2411 y .8404]
+}</pre>
+<p>devient :</p>
+<pre>Tour (triangle) ----------------------------+
+Suite --> Transformer (s .618 r 17.5 ...) --+--> Empiler --> Récursion « sea »</pre>
+<ul>
+  <li><strong>Ramifier</strong> : plusieurs Suites dans le même corps, chacune avec sa transformation (la coquille <code>seashell</code> se
+    rappelle deux fois, en grand et en petit).</li>
+  <li><strong>Versions pondérées</strong> (les <code>rule</code> multiples de CFDG) : une boîte <strong>Au hasard</strong> dans le corps,
+    une version par entrée, un poids chacune (Flocons alignés).</li>
+  <li><strong>Imbriquer</strong> : une Récursion peut entrer dans le corps d'une autre (<code>sea</code> dans <code>seashell</code>).</li>
+</ul>
+<p class="note">Une branche s'arrête quand elle devient plus petite que 0,3 pixel, comme dans Context Free : chaque pas doit donc réduire
+un peu. Sans réduction, ou avec une échelle trop proche de 1, le calcul atteint son plafond (« plafond atteint » sous l'image).</p>
+<p><a class="essayer" href="index.html#oeuvre=3200">Seashellove en négatif (3200)</a>
+  <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a></p>
+
 <h3>Ouvrir un tableau en nœuds</h3>
 <p><strong>Plus › Ouvrir en nœuds</strong> traduit n'importe quel tableau des panneaux en graphe, avec la même image : c'est la meilleure façon
 de voir comment il est construit, puis de le transformer.</p>
@@ -288,7 +318,7 @@ de voir comment il est construit, puis de le transformer.</p>
   <tr><td rowspan="3">Combiner</td><td>Empiler</td><td>plusieurs motifs, dans l'ordre des couches</td></tr>
   <tr><td>Au hasard</td><td>une entrée tirée au sort selon des poids (les versions de CFDG)</td></tr>
   <tr><td>Présence</td><td>le motif, avec une probabilité</td></tr>
-  <tr><td rowspan="3">Récursion et groupes</td><td>Récursion et Suite</td><td>le motif se redessine en plus petit (la Suite, transformée, désigne la récursion)</td></tr>
+  <tr><td rowspan="3">Récursion et groupes</td><td>Récursion et Suite</td><td>le motif se redessine en plus petit (la Suite, transformée, désigne la récursion) : voir <a href="#recursion">Récursion</a></td></tr>
   <tr><td>Groupe</td><td>un sous-graphe réutilisable</td></tr>
   <tr><td>Entrée du groupe</td><td>une prise réglable sur la boîte du groupe</td></tr>
   <tr><td rowspan="2">Fournies</td><td>Rosace</td><td>les rosaces en couches, réglées avec les panneaux habituels</td></tr>
