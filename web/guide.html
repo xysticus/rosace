@@ -320,6 +320,11 @@ peut pas lire. Deux façons de faire, à comparer sur les deux arbres :</p>
     sans <code>CF::Impure</code>). La boîte <strong>Au bout</strong> dessine « continuer » tant qu'il est positif, « fin » quand il vaut 0 : les feuilles
     sont toutes au bout, à la même profondeur. La boîte <strong>Compteur</strong> donne sa valeur, pour faire varier autre chose selon la profondeur.</li>
 </ul>
+<figure>
+  <img src="guide/arbres.jpg" alt="Deux arbres : à gauche, des feuilles à toutes les hauteurs ; à droite, des bouquets de feuilles tous au bout des rameaux" width="1100" height="540" loading="lazy">
+  <figcaption>À gauche, la fin au hasard : des feuilles à toutes les hauteurs, parfois grandes sur une grosse branche. À droite, le compteur :
+    des bouquets tous au bout des rameaux, à la même profondeur.</figcaption>
+</figure>
 <pre>shape branche(natural n) {
   SQUARE [y .5 s .1 1]
   if (n &gt; 0) { branche(n _ 1) [y 1 r 25 s .7]  branche(n _ 1) [y 1 r -25 s .7] }
