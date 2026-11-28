@@ -127,24 +127,16 @@ function facteurResolution() {
 // Rapport hauteur / largeur du tableau (1 : carré).
 const rapport = () => Math.max(0.1, Math.min(10, modele ? formatDuTableau(modele) : 1));
 
-// L'avancement d'un calcul : la barre n'apparaît que si le calcul dure (pas de clignotement pour un calcul bref).
-const ETAPES = { cadrage: 'cadrage', estimation: 'estimation', calcul: 'calcul', dessin: 'dessin' };
-const progression = {
-  attente: 0, visible: false, dernier: null,
-  montre(p) {
-    this.dernier = p;
-    if (this.visible) { this.maj(); return; }
-    if (!this.attente) this.attente = setTimeout(() => { this.attente = 0; this.visible = true; this.maj(); }, 250);
-  },
-  maj() {
-    const { etape, f } = this.dernier, barre = $('barre');
-    $('progression').classList.remove('cache');
-    if (f === null || f === undefined) barre.removeAttribute('value'); else barre.value = f;
-    $('texteProgression').textContent = `${ETAPES[etape] ?? etape}…${f === null || f === undefined ? '' : ` ${Math.round(f * 100)} %`}`;
+// « Je calcule » : un petit indicateur qui tourne sur l'image, seulement si le calcul dure (pas de clignotement sinon).
+const enCalcul = {
+  attente: 0, visible: false,
+  montre() {
+    if (this.visible || this.attente) return;
+    this.attente = setTimeout(() => { this.attente = 0; this.visible = true; $('enCalcul').classList.remove('cache'); }, 250);
   },
   cache() {
     clearTimeout(this.attente); this.attente = 0; this.visible = false;
-    $('progression').classList.add('cache');
+    $('enCalcul').classList.add('cache');
   },
 };
 
@@ -168,32 +160,27 @@ async function dessineTableau() {
     gram = compileTableau(modele);
     editeurNoeuds.erreur(null);
   } catch (e) {
-    calculateur.annule(); progression.cache();
+    calculateur.annule(); enCalcul.cache();
     if (e instanceof ErreurGraphe) editeurNoeuds.erreur(e);
     $('mesures').textContent = `Erreur : ${e.message}`;
     return;
   }
   const cf = !!modele.renduCF;
   let r;
+  enCalcul.montre();
   try {
-    r = await calculateur.calcule(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 12e6, toutDerouler: cf },
-      p => { if (jeton === jetonDessin) progression.montre(p); });
+    r = await calculateur.calcule(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 12e6, toutDerouler: cf });
   } catch (e) {
     if (e.annule || jeton !== jetonDessin) return; // un dessin plus récent a pris la main
-    progression.cache();
+    enCalcul.cache();
     $('mesures').textContent = `Erreur : ${e.message}`;
     return;
   }
   if (jeton !== jetonDessin) return;
   const t1 = performance.now();
-  if (progression.visible) { // laisser la page afficher « dessin… » avant le travail du processeur graphique
-    progression.montre({ etape: 'dessin', f: null });
-    await new Promise(res => requestAnimationFrame(() => setTimeout(res, 0)));
-    if (jeton !== jetonDessin) return;
-  }
   if (toile.width !== L || toile.height !== H) { toile.width = L; toile.height = H; } // efface la toile : seulement maintenant
   const m = rendu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: cf });
-  progression.cache();
+  enCalcul.cache();
   $('mesures').textContent =
     `${L} × ${H} px · ${r.nTours.toLocaleString('fr')} tours · ${m.instances.toLocaleString('fr')} formes` +
     (r.coupe ? ' · PLAFOND ATTEINT : image incomplète (récursion trop longue ?)' : '') +
@@ -382,18 +369,17 @@ async function exportePNG(grand, nom = '') {
     c.width = L; c.height = H;
     if (gl.drawingBufferWidth < L || gl.drawingBufferHeight < H) throw new Error('image trop grande pour ce navigateur');
     const gram = compileTableau(modele);
+    enCalcul.montre();
     const r = await calculExport.calcule(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 40e6,
-      toutDerouler: !!modele.renduCF }, p => progression.montre(p));
-    progression.montre({ etape: 'dessin', f: null });
-    await new Promise(res => requestAnimationFrame(() => setTimeout(res, 0)));
+      toutDerouler: !!modele.renduCF });
     renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: !!modele.renduCF });
-    progression.cache();
+    enCalcul.cache();
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     if (!blob) throw new Error('image trop grande pour ce navigateur');
     telecharge(blob, `${nomFichier()}-${nom || `${L}x${H}`}.png`);
     message(`Image ${L} × ${H} px enregistrée${nom ? ` (${nom})` : ''}.`);
   } catch (e) {
-    progression.cache();
+    enCalcul.cache();
     if (!e.annule) message(`Échec de l'export : ${e.message}`, true);
   }
 }
