@@ -16,6 +16,12 @@
 // pixels devient une tache de 2 × 2 pixels (poids bilinéaires autour de son centre) dont l'opacité vaut sa surface en pixels ;
 // une plus grande est dessinée sur son contour élargi de 1,5 pixel, et chaque pixel reçoit la part qu'elle en couvre, tirée de
 // la distance au bord de la forme entière (triangle, carré, cercle, anneau, arc, gabarit ; un chemin garde le rendu ordinaire).
+// Et l'arithmétique d'AGG sur 8 bits : opacité et canaux arrondis au 1/255, couleur prémultipliée (arrondie elle aussi), puis
+// mélange p ← q + p (1 − α). Pour des couches presque transparentes (les halos de Fleurs des champs), seuls les canaux forts
+// laissent une trace : le mélange en est plus saturé, comme chez Context Free.
+// Et son ordre : à z égal, Context Free dessine d'abord la plus grande forme (il développe toujours la plus grande en premier),
+// la plus petite finit dessus ; l'ordre de création ferait l'inverse entre niveaux d'une récursion (z entiers : égalités
+// fréquentes), ce qui change la couleur des halos transparents.
 
 import { TAILLE_TOUR, FORMES, ANNULAIRES } from './moteur.js';
 import { geometrieChemin } from './chemins.js';
@@ -185,6 +191,7 @@ precision highp int;
 uniform int uForme;
 uniform vec2 uGab[${MAX_GABARIT}];
 uniform int uNGab;      // sommets du contour du gabarit (un par triangle de l'éventail)
+uniform int uCF;
 in vec4 vCouleur;
 flat in vec3 vTache;
 in vec2 vLocal;
@@ -220,19 +227,30 @@ float distanceForme(vec2 p) {
   return s * sqrt(d);
 }
 
+// la couleur à mélanger : ordinaire (alpha non prémultiplié), ou à la manière d'AGG (8 bits, prémultipliée)
+float mul8(float a, float b) { return floor(a * b / 255.0 + 0.5); }
+vec4 sortie(vec3 c, float a, float couverture) {
+  if (uCF == 0) return vec4(c, a * couverture);
+  float a8 = floor(a * 255.0 + 0.5), k = floor(couverture * 255.0 + 0.5);
+  vec3 c8 = floor(c * 255.0 + 0.5);
+  vec3 q = vec3(mul8(c8.r, a8), mul8(c8.g, a8), mul8(c8.b, a8));
+  if (k < 255.0) { q = vec3(mul8(q.r, k), mul8(q.g, k), mul8(q.b, k)); a8 = mul8(a8, k); }
+  return vec4(q, a8) / 255.0;
+}
+
 void main() {
-  if (vTache.z == -1.0) { couleur = vCouleur; return; }
+  if (vTache.z == -1.0) { couleur = sortie(vCouleur.rgb, vCouleur.a, 1.0); return; }
   if (vTache.z == -2.0) { // la part du pixel couverte par la forme : distance au bord, en pixels
     float g = 0.5 * (length(dFdx(vLocal)) + length(dFdy(vLocal)));
     float c = clamp(0.5 - distanceForme(vLocal) / max(g, 1e-9), 0.0, 1.0);
     if (c <= 0.0) discard;
-    couleur = vec4(vCouleur.rgb, vCouleur.a * c);
+    couleur = sortie(vCouleur.rgb, vCouleur.a, c);
     return;
   }
   vec2 d = abs(gl_FragCoord.xy - vTache.xy);
   float w = max(0.0, 1.0 - d.x) * max(0.0, 1.0 - d.y);
   if (w <= 0.0) discard;
-  couleur = vec4(vCouleur.rgb, vCouleur.a * vTache.z * w);
+  couleur = sortie(vCouleur.rgb, vCouleur.a, vTache.z * w);
 }`;
 
 function compile(gl, type, src) {
@@ -328,11 +346,27 @@ export class RenduGL {
         }
       }
       const ordre = new Uint32Array(total);
-      if (total && zqMax - zqMin < 1 << 22) {
-        const compte = new Uint32Array(zqMax - zqMin + 2);
-        for (let j = 0; j < total; j++) compte[zq[j] - zqMin + 1]++;
+      // tri par comptage, stable : `cles` donne la clé de chaque instance, `entree` l'ordre de départ
+      const parComptage = (cles, min, max, entree, sortie) => {
+        const compte = new Uint32Array(max - min + 2);
+        for (let j = 0; j < total; j++) compte[cles[entree[j]] - min + 1]++;
         for (let b = 1; b < compte.length; b++) compte[b] += compte[b - 1];
-        for (let j = 0; j < total; j++) ordre[compte[zq[j] - zqMin]++] = j;
+        for (let j = 0; j < total; j++) sortie[compte[cles[entree[j]] - min]++] = entree[j];
+      };
+      if (total && zqMax - zqMin < 1 << 22) {
+        let entree = new Uint32Array(total);
+        for (let j = 0; j < total; j++) entree[j] = j;
+        if (commeCF) { // d'abord par taille décroissante (1/256 d'octave), puis, stable, par z
+          const taille = new Uint16Array(total), ppu = r.vue.ppu;
+          for (let j = 0; j < total; j++) {
+            const o = tourDe[j] * TAILLE_TOUR, px = T[o + 26] * T[o + 12] ** etageDe[j] * ppu;
+            taille[j] = Math.max(0, Math.min(8191, Math.round((16 - Math.log2(Math.max(px, 1e-9))) * 256)));
+          }
+          const t = new Uint32Array(total);
+          parComptage(taille, 0, 8191, entree, t);
+          entree = t;
+        }
+        parComptage(zq, zqMin, zqMax, entree, ordre);
       } else if (total) {
         const K = 2 ** Math.ceil(Math.log2(total + 1)), cles = new Float64Array(total);
         for (let j = 0; j < total; j++) cles[j] = (zq[j] - zqMin) * K + j;
@@ -354,7 +388,9 @@ export class RenduGL {
     gl.clearDepth(1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (transparent) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); }
-    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.BLEND);
+    if (commeCF) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // couleur prémultipliée (AGG)
+    else gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.prog);
     gl.uniform1i(this.u.uTours, 0);
     const { cx, cy, ppu } = r.vue;
