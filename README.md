@@ -17,7 +17,8 @@ Page : https://xysticus.github.io/rosace/ · guide : https://xysticus.github.io/
   17 groupes de papier peint et les 7 frises, en fond, en cadre ou pour tout le tableau ; une **tuile périodique** qui se
   raccorde sans couture (papier peint, tissu, fond d'écran).
 - **Des récursions** : une figure qui se redessine en plus petit, avec des versions tirées au sort selon leur poids, comme les
-  règles de CFDG.
+  règles de CFDG ; des ramifications (un arbre) ; et un **compteur** transmis d'un niveau au suivant, comme les paramètres
+  `natural` de CFDG 3, pour savoir qu'on est au bout (y poser des feuilles, par exemple).
 - **Le hasard** : toute valeur peut être fixe (`15`), choisie dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Il
   dépend de la **graine** : la même graine donne la même image. **Galerie** montre le tableau avec d'autres graines.
 - **Des générateurs tout faits** : la **rosace** en couches (disques, anneaux, pétales, perles, satellites, arcs…) et le
@@ -43,7 +44,7 @@ menu **⋯** exporte une image PNG (2000 ou 4000 px, ou pour impression A4 ou A3
 - **Rosaces**, pour une figure de type rosace : la pile de couches.
 
 **Le graphe de boîtes**, à la manière des Geometry Nodes de Blender (voir [etude_noeuds.md](etude_noeuds.md)) : sources,
-placements, combinaisons, récursion, groupes, valeurs, sorties, reliés librement. Sur ordinateur, le graphe s'édite à gauche de
+placements, combinaisons, récursion (avec compteur facultatif et boîte « Au bout »), groupes, valeurs, sorties, reliés librement. Sur ordinateur, le graphe s'édite à gauche de
 l'image ; sur téléphone, on règle ses boîtes en liste. « Ouvrir en nœuds » (menu ⋯) traduit n'importe quel tableau des
 panneaux en graphe, avec la même image.
 
@@ -95,7 +96,8 @@ de revenir au rendu ordinaire. Seuls les tirages au hasard diffèrent de ceux de
   graphe et l'œuvre 3200 ; `web/chemins.js`, `web/symetries.js` : chemins SVG, groupes de symétrie.
 
 Les études : [faisabilité](etude_faisabilite.md), [programmation par nœuds](etude_noeuds.md),
-[chemins et groupes de symétrie](etude_chemins_symetries.md).
+[chemins et groupes de symétrie](etude_chemins_symetries.md). La grammaire hors contexte face au « bout » d'une récursion
+(l'arbre, le compteur, ce que Context Free accepte en mode pur) : section 9 bis de l'étude de faisabilité.
 
 ## Lancer en local
 
