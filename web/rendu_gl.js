@@ -12,8 +12,10 @@
 // Rendu « comme Context Free » (option) : Context Free peint avec AGG, qui mélange chaque forme au pixel selon la part qu'elle en
 // couvre, l'une après l'autre (c ← c + (couleur − c) × couverture). Pour des milliers de formes plus petites qu'un pixel,
 // emboîtées, ce mélange successif fonce les détails (les petites rosaces de ses œuvres), là où une moyenne exacte (notre
-// anticrénelage) donne un gris uniforme. On l'imite : tout est dessiné dans l'ordre des z, et une forme de moins de SEUIL_CF
-// pixels devient une tache de 2 × 2 pixels (poids bilinéaires autour de son centre) dont l'opacité vaut sa surface en pixels.
+// anticrénelage) donne un gris uniforme. On l'imite : tout est dessiné dans l'ordre des z ; une forme de moins de SEUIL_CF
+// pixels devient une tache de 2 × 2 pixels (poids bilinéaires autour de son centre) dont l'opacité vaut sa surface en pixels ;
+// une plus grande est dessinée sur son contour élargi de 1,5 pixel, et chaque pixel reçoit la part qu'elle en couvre, tirée de
+// la distance au bord de la forme entière (triangle, carré, cercle, anneau, arc, gabarit ; un chemin garde le rendu ordinaire).
 
 import { TAILLE_TOUR, FORMES, ANNULAIRES } from './moteur.js';
 import { geometrieChemin } from './chemins.js';
@@ -60,7 +62,7 @@ for (const [f, g] of Object.entries(GABARITS)) {
   for (let i = 0; i < g.length; i += 6) a += Math.abs((g[i + 2] - g[i]) * (g[i + 5] - g[i + 1]) - (g[i + 4] - g[i]) * (g[i + 3] - g[i + 1])) / 2;
   AIRES[f] = a;
 }
-const SEUIL_CF = 2; // pixels : en dessous, une forme est peinte en tache (rendu comme Context Free)
+const SEUIL_CF = 1; // pixels : en dessous, une forme est peinte en tache (rendu comme Context Free)
 const PAQUET = 1 << 18; // instances par appel de dessin (évite les très longs appels, mal tolérés sur téléphone)
 
 const VS = `#version 300 es
@@ -81,7 +83,9 @@ uniform float uAire;        // aire de la forme dans le carré unité (triangle,
 uniform vec2 uTaille;       // largeur, hauteur de l'image en pixels
 in uvec2 aInst;         // tour, étage
 out vec4 vCouleur;
-flat out vec3 vTache;   // tache : centre (pixels de la fenêtre), opacité ; z < 0 : forme ordinaire
+flat out vec3 vTache;   // tache : centre (pixels de la fenêtre), opacité ; z = -1 : forme ordinaire ; z = -2 : couverture
+out vec2 vLocal;        // couverture : position dans la forme (avant P)
+flat out vec4 vAnneau;  // couverture d'un anneau ou d'un arc : milieu, demi-largeur, angle de départ, angle d'arrivée
 
 vec4 lit(int t, int j) { int i = t * ${TEXELS_TOUR} + j; return texelFetch(uTours, ivec2(i % ${LARGEUR_TEX}, i / ${LARGEUR_TEX}), 0); }
 
@@ -114,14 +118,16 @@ void main() {
   float k = float(aInst.y);
   vec4 t0 = lit(t, 0), t1 = lit(t, 1), t2 = lit(t, 2), t3 = lit(t, 3), t4 = lit(t, 4), t5 = lit(t, 5), t6 = lit(t, 6), t7 = lit(t, 7);
   vec2 p, c0 = vec2(0.0); // c0 : centre de la forme (pour une tache)
-  float e = pow(t3.x, k), a = t3.y * k, e0 = e, aire = uAire * e * e, taillePx = t6.z * e * uPpu;
+  float e = pow(t3.x, k), a = t3.y * k, aire = uAire * e * e, taillePx = t6.z * e * uPpu;
+  float milieu = 0.0, demi = 0.0, a0 = 0.0, a1 = 0.0;
   if (uForme == ${FORMES.ANNEAU} || uForme == ${FORMES.ARC}) {
     // anneau ou arc : quadrilatères successifs ; une tour l'amincit vers sa ligne médiane (relief)
     int seg = gl_VertexID / 6, c = gl_VertexID - seg * 6;
     int ds = (c == 2 || c == 4 || c == 5) ? 1 : 0;
     bool ext = (c == 0 || c == 2 || c == 5);
-    float ri = 0.5 * t6.w, milieu = 0.25 + 0.5 * ri, demi = (0.5 - ri) * 0.5 * e;
-    float a0 = uForme == ${FORMES.ARC} ? -t7.x : 0.0, a1 = uForme == ${FORMES.ARC} ? t7.x : 6.28318530718;
+    float ri = 0.5 * t6.w;
+    milieu = 0.25 + 0.5 * ri; demi = (0.5 - ri) * 0.5 * e;
+    a0 = uForme == ${FORMES.ARC} ? -t7.x : 0.0; a1 = uForme == ${FORMES.ARC} ? t7.x : 6.28318530718;
     float ang = a0 + (a1 - a0) * float(seg + ds) / float(${SEGMENTS_ANNEAU});
     p = (ext ? milieu + demi : milieu - demi) * vec2(cos(ang), sin(ang));
     aire = (a1 - a0) * milieu * 2.0 * demi; taillePx = t6.z * uPpu;
@@ -137,7 +143,20 @@ void main() {
     p = sommet(gl_VertexID);
   }
   bool tache = uCF == 1 && taillePx < ${SEUIL_CF.toFixed(1)};
+  bool couvre = uCF == 1 && !tache && uForme != ${FORMES.CHEMIN};
   if (tache) p = c0;
+  vLocal = vec2(0.0); vAnneau = vec4(milieu, demi, a0, a1);
+  if (couvre) {
+    // le contour élargi de 1,5 pixel : le triangle agrandi, sinon le carré unité agrandi (6 sommets ; les suivants confondus)
+    float m = 1.5 / max(1e-6, taillePx);
+    if (uForme == ${FORMES.TRIANGLE}) p = sommet(gl_VertexID) * (1.0 + m / 0.2886751);
+    else {
+      int v = gl_VertexID;
+      vec2 q = v == 1 ? vec2(1.0, -1.0) : (v == 2 || v == 4) ? vec2(1.0) : v == 5 ? vec2(-1.0, 1.0) : vec2(-1.0);
+      p = q * (0.5 + m);
+    }
+    vLocal = p;
+  }
   // P
   p = vec2(t1.z * p.x + t2.x * p.y + t2.z, t1.w * p.x + t2.y * p.y + t2.w);
   // Tᵏ
@@ -147,7 +166,7 @@ void main() {
   p = vec2(dot(uCopieA, vec3(p, 1.0)), dot(uCopieB, vec3(p, 1.0)));
   float z = t3.z + k * t3.w;
   vec2 clip = (p - uVue.xy) * uVue.zw;
-  vTache = vec3(0.0, 0.0, -1.0);
+  vTache = vec3(0.0, 0.0, couvre ? -2.0 : -1.0);
   if (tache) {
     // un triangle qui couvre le carré de 2 × 2 pixels autour du centre (les sommets suivants sont confondus)
     vec2 decale = gl_VertexID == 1 ? vec2(3.3, -1.1) : gl_VertexID == 2 ? vec2(-1.1, 3.3) : gl_VertexID == 0 ? vec2(-1.1) : vec2(0.0);
@@ -162,11 +181,54 @@ void main() {
 
 const FS = `#version 300 es
 precision highp float;
+precision highp int;
+uniform int uForme;
+uniform vec2 uGab[${MAX_GABARIT}];
+uniform int uNGab;      // sommets du contour du gabarit (un par triangle de l'éventail)
 in vec4 vCouleur;
 flat in vec3 vTache;
+in vec2 vLocal;
+flat in vec4 vAnneau;
 out vec4 couleur;
+
+// distance signée au bord de la forme (négative dedans), dans le carré unité
+float distanceForme(vec2 p) {
+  if (uForme == ${FORMES.TRIANGLE}) { // triangle équilatéral de côté 1, pointe en haut, centré sur son centre de gravité
+    const float k = 1.7320508;
+    p.x = abs(p.x) - 0.5; p.y = p.y + 0.5 / k;
+    if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+    p.x -= clamp(p.x, -1.0, 0.0);
+    return -length(p) * sign(p.y);
+  }
+  if (uForme == ${FORMES.SQUARE}) { vec2 d = abs(p) - 0.5; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+  if (uForme == ${FORMES.CIRCLE}) return length(p) - 0.5;
+  if (uForme == ${FORMES.ANNEAU} || uForme == ${FORMES.ARC}) {
+    float r = length(p), d = abs(r - vAnneau.x) - vAnneau.y;
+    if (uForme == ${FORMES.ARC}) d = max(d, (abs(atan(p.y, p.x)) - vAnneau.w) * r);
+    return d;
+  }
+  // gabarit : polygone (contour = les sommets 1 de l'éventail)
+  vec2 v0 = uGab[1];
+  float d = dot(p - v0, p - v0), s = 1.0;
+  for (int i = 0, j = uNGab - 1; i < uNGab; j = i, i++) {
+    vec2 vi = uGab[3 * i + 1], vj = uGab[3 * j + 1], e = vj - vi, w = p - vi;
+    vec2 b = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+    d = min(d, dot(b, b));
+    bvec3 c = bvec3(p.y >= vi.y, p.y < vj.y, e.x * w.y > e.y * w.x);
+    if (all(c) || all(not(c))) s = -s;
+  }
+  return s * sqrt(d);
+}
+
 void main() {
-  if (vTache.z < 0.0) { couleur = vCouleur; return; }
+  if (vTache.z == -1.0) { couleur = vCouleur; return; }
+  if (vTache.z == -2.0) { // la part du pixel couverte par la forme : distance au bord, en pixels
+    float g = 0.5 * (length(dFdx(vLocal)) + length(dFdy(vLocal)));
+    float c = clamp(0.5 - distanceForme(vLocal) / max(g, 1e-9), 0.0, 1.0);
+    if (c <= 0.0) discard;
+    couleur = vec4(vCouleur.rgb, vCouleur.a * c);
+    return;
+  }
   vec2 d = abs(gl_FragCoord.xy - vTache.xy);
   float w = max(0.0, 1.0 - d.x) * max(0.0, 1.0 - d.y);
   if (w <= 0.0) discard;
@@ -192,7 +254,7 @@ export class RenduGL {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
-    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab', 'uChemins', 'uDebut', 'uCopieA', 'uCopieB', 'uCF', 'uPpu', 'uAire', 'uTaille']
+    this.u = Object.fromEntries(['uTours', 'uVue', 'uZ', 'uForme', 'uGab', 'uChemins', 'uDebut', 'uCopieA', 'uCopieB', 'uCF', 'uPpu', 'uAire', 'uTaille', 'uNGab']
       .map(n => [n, gl.getUniformLocation(prog, n)]));
     this.texChemins = gl.createTexture();
     this.cacheChemins = new Map(); // découpages des chemins, par définition et finesse
@@ -324,7 +386,7 @@ export class RenduGL {
         nSommets = c.n;
       } else {
         gl.uniform1i(this.u.uForme, forme);
-        if (GABARITS[forme]) gl.uniform2fv(this.u.uGab, GABARITS[forme]);
+        if (GABARITS[forme]) { gl.uniform2fv(this.u.uGab, GABARITS[forme]); gl.uniform1i(this.u.uNGab, GABARITS[forme].length / 6); }
       }
       if (!nSommets) continue;
       const bg = groupe >= 0 ? r.boitesGroupes?.[groupe] : null;

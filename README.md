@@ -60,6 +60,8 @@ graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
 - `web/moteur.js` développe une grammaire à la manière de CFDG (règles à versions pondérées, transformations, couleurs relatives,
   récursion arrêtée à 0,3 pixel) en une liste de **tours** : une tour est une forme redessinée en se réduisant, en dégradé. Le moteur
   la reconnaît et ne la déroule pas.
+- `web/calcul.js` fait ce calcul dans un *worker* : la page reste vivante, montre l'avancement, et un nouveau réglage
+  interrompt le calcul en cours.
 - `web/rendu_gl.js` dessine les tours en WebGL 2 instancié : c'est le processeur graphique qui déroule leurs étages (1 à 2,5 millions
   de formes par tableau, en quelques dizaines de millisecondes sur ordinateur).
 - Le hasard est piloté par une **graine**, et il est positionnel : chaque médaillon, chaque branche a sa propre graine tirée de sa

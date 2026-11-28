@@ -235,7 +235,9 @@ class Sortie {
 // couleur, la couche ni les paramètres), seule la première copie est développée ; les autres sont des matrices C_i = M_i·M₀⁻¹
 // appliquées à toute sa descendance (r.groupes), que le rendu dessine copie par copie. Avec copies: false, tout est déroulé
 // (nécessaire pour trier les transparences).
-export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds = 2e6, tours = analyse(gram), copies = true } = {}) {
+// progres(n) : appelée de temps en temps avec le travail fait n (règles développées + tours produites), le même compte que
+// `travail` dans le résultat.
+export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds = 2e6, tours = analyse(gram), copies = true, progres = null } = {}) {
   const sortie = new Sortie();
   // les chemins de la grammaire : { boite, centre, demi, trait } (préparés par prepareChemin, chemins.js)
   const cheminDe = k => {
@@ -279,6 +281,7 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
     if (!versions) throw new Error(`règle inconnue : ${nd.regle}`);
     if (!versions.length) continue;
     if (++noeuds > maxNoeuds) { coupe = 'regles'; break; } // garde-fou : récursion qui ne rétrécit pas
+    if (progres && (noeuds & 4095) === 0) progres(noeuds + sortie.n);
     const tire = tireur(nd.g);
     let v = versions[0];
     if (versions.length > 1) {
@@ -402,6 +405,7 @@ export function developpe(gram, { graine = 0, seuil, maxPrims = 3e7, maxNoeuds =
   // charge : la part du plafond utilisée (formes développées ou règles), pour régler le seuil d'un tableau trop riche
   const charge = Math.max(sortie.nDev / maxPrims, noeuds / maxNoeuds);
   return { tours: sortie.buf.subarray(0, sortie.n * TAILLE_TOUR), nTours: sortie.n, nPrims: sortie.nPrims, boite, zmin, zmax, coupe, charge,
+    travail: noeuds + sortie.n,
     chemins: gram.chemins ?? [], groupes, copies: completes, groupeDe, boitesGroupes };
 }
 
@@ -430,17 +434,21 @@ export function aDesTransparences(r) {
 // Développe pour une image de largeur × hauteur pixels : une première passe grossière donne le cadrage (pixels par unité),
 // la seconde applique le seuil de CFDG (0,3 pixel). Renvoie le résultat de developpe(), la vue { cx, cy, ppu } et `detail` :
 // 1, ou le facteur par lequel le seuil a été multiplié pour tenir sous le plafond.
-// Image toujours complète : un tableau trop riche pour le plafond n'est pas coupé (le développement en profondeur ferait
-// disparaître des pans entiers) ; on relève le seuil, ce qui ôte un peu de détail fin partout. Deux passes moins détaillées
-// mesurent comment la charge croît quand le seuil baisse (à peu près une puissance), d'où le seuil qui tient sous le plafond.
+// Deux sondes rapides, moins détaillées (seuil × 8 et × 4), mesurent comment le travail et la charge croissent quand le seuil
+// baisse (à peu près une puissance). D'où :
+// - le travail attendu, pour l'avancement : progres({ etape, f }) avec f dans [0, 1] (ou null si inconnu) ;
+// - l'image toujours complète : un tableau trop riche pour le plafond n'est pas coupé (le développement en profondeur ferait
+//   disparaître des pans entiers) ; on relève d'emblée le seuil, ce qui ôte un peu de détail fin partout.
 // toutDerouler : tout dérouler, sans copies identiques (le rendu comme Context Free dessine tout dans l'ordre des z).
-export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims = 3e7, toutDerouler = false } = {}) {
+export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx = 0.3, maxPrims = 3e7, toutDerouler = false,
+  progres = null } = {}) {
   const tours = analyse(gram);
   const marge = gram.recadre ? 0 : gram.marge || 0;
   let boite;
   if (gram.cadre) {
     boite = gram.cadre;
   } else {
+    progres?.({ etape: 'cadrage', f: null });
     const grossier = developpe(gram, { graine, seuil: 0.02, tours, maxPrims });
     boite = grossier.boite;
   }
@@ -452,21 +460,29 @@ export function developpePourImage(gram, { graine = 0, largeur, hauteur, seuilPx
   }
   const L = boite[2] - boite[0] + 2 * marge, H = boite[3] - boite[1] + 2 * marge;
   const ppu = Math.min(largeur / L, hauteur / H);
-  const essai = (f, copies = !toutDerouler) => developpe(gram, { graine, seuil: (seuilPx * f) / ppu, tours, maxPrims, copies });
-  let detail = 1, r = essai(1);
-  if (r.coupe) {
-    let k = 4, a = essai(k);
-    // trop de règles même à ×4 : sans doute une récursion qui ne rétrécit pas, inutile d'insister ; au-delà de ×16 (arrêt à
-    // 4,8 px), le détail se perdrait trop
-    if (a.coupe === 'formes') { k = 16; a = essai(k); }
-    if (!a.coupe) { // sinon, sans doute une récursion qui ne rétrécit pas : on garde l'image coupée, signalée
-      const b = essai(2 * k);
-      const e = a.charge > b.charge && b.charge > 0 ? Math.log2(a.charge / b.charge) : 2;
-      detail = Math.min(k, Math.max(1.1, k * (a.charge / 0.8) ** (1 / Math.max(0.5, e)))); // viser 80 % du plafond
-      r = essai(detail);
-      for (let i = 0; r.coupe && i < 3; i++) { detail = Math.min(k, detail * 1.5); r = essai(detail); }
-      if (r.coupe) { detail = k; r = a; }
+  let prevu = null, etape = 'calcul';
+  const suivi = progres && (n => progres({ etape, f: prevu ? Math.min(0.99, n / prevu) : null }));
+  const essai = (f, copies = !toutDerouler, avecSuivi = false) =>
+    developpe(gram, { graine, seuil: (seuilPx * f) / ppu, tours, maxPrims, copies, progres: avecSuivi ? suivi : null });
+  // les sondes ; si la plus grossière bute déjà sur le nombre de règles : une récursion qui ne rétrécit pas
+  progres?.({ etape: 'estimation', f: null });
+  const b = essai(8), a = b.coupe === 'regles' ? b : essai(4);
+  let detail = 1;
+  if (!a.coupe && !b.coupe && b.travail > 0) {
+    const eC = Math.max(0.5, a.charge > b.charge && b.charge > 0 ? Math.log2(a.charge / b.charge) : 2);
+    if (a.charge * 4 ** eC > 0.9) detail = Math.min(4, Math.max(1.1, 4 * (a.charge / 0.8) ** (1 / eC))); // viser 80 % du plafond
+    const eT = Math.max(0.5, a.travail > b.travail ? Math.log2(a.travail / b.travail) : 2);
+    prevu = a.travail * (4 / detail) ** eT;
+  }
+  let r = essai(detail, undefined, true);
+  if (r.coupe && a.coupe !== 'regles') { // l'estimation était trop optimiste : on relève encore le seuil
+    etape = 'calcul (détail réduit)';
+    for (let i = 0; r.coupe && i < 4 && detail < 16; i++) {
+      if (prevu) prevu *= 0.5;
+      detail = Math.min(16, detail * 1.6);
+      r = essai(detail, undefined, true);
     }
+    if (r.coupe && !a.coupe) { detail = 4; r = a; }
   }
   // des transparences se trient forme par forme, copies comprises : on déroule alors tout
   if (!toutDerouler && r.groupes.length && aDesTransparences(r)) r = essai(detail, false);

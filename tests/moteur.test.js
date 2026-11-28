@@ -199,3 +199,14 @@ test('image toujours complète : un tableau trop riche pour le plafond relève l
   // sans plafond atteint : le seuil d'origine
   assert.equal(developpePourImage(g, { graine: 1, largeur: 200, hauteur: 176, maxPrims: 2e6 }).detail, 1);
 });
+
+test('avancement : des étapes, puis une fraction qui croît de 0 à 1', async () => {
+  const { OEUVRES_NOEUDS, compileTableau } = await import('../web/exemples_noeuds.js');
+  const vus = [];
+  developpePourImage(compileTableau(OEUVRES_NOEUDS['3200']), { graine: 1, largeur: 400, hauteur: 352, progres: p => vus.push(p) });
+  assert.ok(vus.some(p => p.etape === 'estimation'));
+  const f = vus.filter(p => p.etape === 'calcul' && p.f !== null).map(p => p.f);
+  assert.ok(f.length >= 3, `${f.length} points`);
+  assert.ok(f.every((x, i) => x >= 0 && x <= 1 && (i === 0 || x >= f[i - 1])), 'croissante, dans [0, 1]');
+  assert.ok(f.at(-1) > 0.5, `dernier point ${f.at(-1)}`);
+});
