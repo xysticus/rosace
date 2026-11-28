@@ -124,11 +124,13 @@ details.plie > summary { cursor: pointer; }
   border-radius: 8px; background: var(--carte); touch-action: none;
   background-image: radial-gradient(circle, var(--bord) 1px, transparent 1px); background-size: 24px 24px; }
 body:not(.mode-noeuds) .noeuds, body.graphe-masque .noeuds { display: none; }
-body.mode-noeuds.graphe-masque .editeur { display: none; }
-body.mode-noeuds:not(.graphe-masque) .toile-cadre { cursor: zoom-in; }
 .retour-graphe { display: none; color: var(--accent); font-size: 0.9em; }
-body.mode-noeuds.graphe-masque .retour-graphe { display: inline-block; margin-top: 4px; }
+/* sur téléphone (moins de 960 px), pas de graphe à masquer : la liste des réglages des boîtes reste visible */
+@media (max-width: 959px) { #voirGraphe { display: none; } }
 @media (min-width: 960px) {
+  body.mode-noeuds.graphe-masque .editeur { display: none; }
+  body.mode-noeuds:not(.graphe-masque) .toile-cadre { cursor: zoom-in; }
+  body.mode-noeuds.graphe-masque .retour-graphe { display: inline-block; margin-top: 4px; }
   body.mode-noeuds .atelier { grid-template-columns: minmax(0, 1fr) 400px; }
   body.mode-noeuds .noeuds { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 8px; }
   body.mode-noeuds .vue { grid-column: 2; grid-row: 1; position: static; }

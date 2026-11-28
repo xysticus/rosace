@@ -454,7 +454,8 @@ $('voirGraphe').addEventListener('click', () => masqueGraphe(!document.body.clas
 $('retourGraphe').addEventListener('click', e => { e.preventDefault(); masqueGraphe(false); });
 // un clic sur l'aperçu, à côté du graphe : le tableau en grand
 document.querySelector('.toile-cadre').addEventListener('click', () => {
-  if (document.body.classList.contains('mode-noeuds') && !document.body.classList.contains('graphe-masque')) masqueGraphe(true);
+  if (document.body.classList.contains('mode-noeuds') && !document.body.classList.contains('graphe-masque')
+    && matchMedia('(min-width: 960px)').matches) masqueGraphe(true); // sur téléphone, pas de graphe à masquer
 });
 masqueGraphe(lisStockage(CLE_GRAPHE_MASQUE, false));
 
