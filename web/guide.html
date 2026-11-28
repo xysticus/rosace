@@ -42,6 +42,8 @@
   <h1>Rosace : guide</h1>
   <p>Des tableaux génératifs (formes, répétitions, symétries, récursions, hasard), dessinés dans le navigateur (ordinateur et
   téléphone), à la manière des œuvres écrites autrefois avec Context Free (CFDG). Tout se règle dans la page ; le hasard est piloté par une graine.</p>
+  <p>Deux façons de composer : les <a href="#figures">panneaux</a> (le modèle des œuvres d'origine, et les générateurs rosace et flocon),
+  ou le <a href="#graphe">graphe de boîtes</a>, où l'on relie librement formes, répétitions, symétries et récursions.</p>
 </header>
 
 <nav class="sommaire" aria-label="Sommaire">
@@ -70,17 +72,28 @@
 <h3>La barre</h3>
 <table>
   <tr><th>Élément</th><th>Rôle</th></tr>
-  <tr><td><strong>Tableau</strong></td><td>Choisir une œuvre d'origine (les cinq de la galerie Context Free), un exemple, ou un de « Mes tableaux ».
+  <tr><td><strong>Tableau</strong></td><td>Choisir une œuvre d'origine (les six de la galerie Context Free), un exemple, ou un de « Mes tableaux ».
     Une étoile (<strong>Tableau *</strong>) signale des modifications non enregistrées.</td></tr>
   <tr><td><strong>Graine</strong> et 🎲</td><td>Le hasard dépend de la graine : la même graine redonne la même image, à toutes les résolutions.
     🎲 en tire une nouvelle ; tu peux aussi écrire un mot.</td></tr>
   <tr><td><strong>Galerie</strong></td><td>Le tableau dessiné avec douze autres graines, en vignettes (voir plus bas).</td></tr>
   <tr><td><strong>Enregistrer</strong></td><td>Garde le tableau dans « Mes tableaux », dans ce navigateur.</td></tr>
+  <tr><td><strong>Masquer le graphe</strong></td><td>Pour un tableau en graphe, sur ordinateur : le tableau seul, en grand (voir <a href="#graphe">le graphe</a>).</td></tr>
   <tr><td><strong>Lien</strong></td><td>Copie une adresse qui contient <em>tout</em> le tableau : envoie-la, ouvre-la ailleurs, tu retrouves exactement la même image.</td></tr>
   <tr><td><strong>⋯</strong> (plus)</td><td>Images PNG (2000 ou 4000 px, ou pour impression A4 / A3 à 300 dpi), « Ouvrir en nœuds », export et import JSON,
     suppression d'un de « Mes tableaux », résolution de l'aperçu, avertissement avant de perdre des modifications.</td></tr>
   <tr><td><strong>?</strong></td><td>Ce guide.</td></tr>
 </table>
+
+<h3>Sous l'image</h3>
+<ul>
+  <li><strong>voir l'original (Context Free)</strong>, pour une œuvre d'origine : l'image de la galerie, à la place du rendu.</li>
+  <li><strong>rendu comme Context Free</strong>, coché par défaut : la façon de peindre de Context Free (voir <a href="#rendu">plus bas</a>) ;
+    décochée, le rendu ordinaire.</li>
+  <li>La ligne de <strong>mesures</strong> : taille de l'image, nombre de tours et de formes, temps de calcul ; « détail réduit » si un tableau
+    très riche a demandé de s'arrêter un peu plus tôt sur les détails les plus fins.</li>
+  <li>Un petit <strong>anneau qui tourne</strong> dans le coin de l'image : un calcul est en cours (l'image précédente reste affichée en attendant).</li>
+</ul>
 
 <h3>La galerie</h3>
 <figure>
@@ -229,7 +242,7 @@ chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Tableau en g
 
 <h3>Se déplacer, relier</h3>
 <ul>
-  <li><strong>Masquer le graphe</strong> (en haut) : le tableau seul, en grand ; Un clic sur l'aperçu fait de même ; <strong>Voir le graphe</strong>, ou le lien « graphe » sous le tableau, le remontre. Le choix est gardé dans ce navigateur.</li>
+  <li><strong>Masquer le graphe</strong> (en haut) : le tableau seul, en grand ; un clic sur l'aperçu fait de même ; <strong>Voir le graphe</strong>, ou le lien « graphe » sous le tableau, le remontre. Le choix est gardé dans ce navigateur.</li>
   <li><strong>Déplacer le graphe</strong> : tirer le fond, ou les ascenseurs en bas et à droite (un clic dans la glissière avance d’une page) ; Maj+molette défile en largeur, Alt+molette en hauteur ; <strong>zoomer</strong> : la molette ; <strong>⤢</strong> : tout voir.</li>
   <li><strong>Relier</strong> : tirer une sortie (à droite d'une boîte) vers une entrée (à gauche). Les couleurs des prises disent leur type :
     vert pour un motif, gris pour un nombre ; une prise carrée accepte plusieurs liens.</li>
@@ -354,11 +367,12 @@ de voir comment il est construit, puis de le transformer.</p>
 <h3>Les œuvres d'origine sont-elles identiques à celles de la galerie Context Free ?</h3>
 <p>Les règles, les couleurs, les grilles et l'ordre de dessin sont les mêmes ; les tirages au hasard non (le générateur de Context Free est
 différent). « voir l'original » montre l'image de la galerie à côté.</p>
-<p><strong>Rendu comme Context Free</strong> (case sous l'image, cochée par défaut) : Context Free mélange chaque forme
+<h3 id="rendu">Que fait « rendu comme Context Free » ?</h3>
+<p>La case, sous l'image, est cochée par défaut. Context Free mélange chaque forme
 au pixel selon la part qu'elle en couvre, l'une après l'autre. Quand des milliers de formes plus petites qu'un pixel s'emboîtent, ce
 mélange fonce et marque les détails, là où le rendu ordinaire (une moyenne exacte) donne un gris plus uniforme. La case imite ce
-mélange (jusqu'à ses arrondis sur 8 bits) et son ordre de dessin, pour les petites formes comme pour les grandes : les petites spirales de « Seashellove en négatif » retrouvent leurs bords sombres. Un peu plus lent ; le réglage est gardé
-avec le tableau (lien, fichier, Mes tableaux).</p>
+mélange (jusqu'à ses arrondis sur 8 bits) et son ordre de dessin, pour les petites formes comme pour les grandes : les petites spirales de « Seashellove en négatif » retrouvent leurs bords sombres. Le rendu est vérifié forme par forme contre
+Context Free lui-même. Un peu plus lent ; décochée, le tableau garde ce choix (lien, fichier, Mes tableaux).</p>
 <h3>L'image est lente ou incomplète.</h3>
 <p>Le calcul se fait à part : la page reste utilisable, et un petit anneau tourne dans le coin de l'image quand il dure. Un
 nouveau réglage interrompt le calcul en cours.</p>
