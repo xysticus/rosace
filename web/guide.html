@@ -238,7 +238,8 @@ chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Tableau en g
   <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a>
   <a class="essayer" href="index.html#exemple=cheminsNoeuds">Chemins (nœuds)</a>
   <a class="essayer" href="index.html#exemple=succulentesNoeuds">Succulentes (nœuds)</a>
-  <a class="essayer" href="index.html#exemple=arbreNoeuds">Arbre (nœuds)</a>
+  <a class="essayer" href="index.html#exemple=arbreNoeuds">Arbre, fin au hasard</a>
+  <a class="essayer" href="index.html#exemple=arbreCompteur">Arbre, feuilles au bout</a>
   <a class="essayer" href="index.html#exemple=pavageNoeuds">Pavage et frise (nœuds)</a></p>
 
 <h3>Se déplacer, relier</h3>
@@ -304,12 +305,32 @@ Suite --> Transformer (s .618 r 17.5 ...) --+--> Empiler --> Récursion « sea �
 un peu. Sans réduction, ou avec une échelle trop proche de 1, le calcul atteint son plafond (« plafond atteint » sous l'image).</p>
 <p>Un <strong>arbre</strong> est l'exemple type : une branche (un rectangle en relief), et à son bout deux Suites, l'une tournée à gauche,
 l'autre à droite, plus une troisième dans une boîte <strong>Présence</strong> (une fois sur quatre) ; angles et échelles au hasard. Chaque niveau
-est un peu plus vert et plus clair : le feuillage naît des derniers rameaux.</p>
+est un peu plus vert et plus clair.</p>
+
+<h3 id="bout">Savoir qu'on est au bout : le hasard, ou un compteur</h3>
+<p>Pour poser des feuilles au bout des rameaux, il faudrait savoir qu'on est au bout. Or la grammaire est <em>hors contexte</em> : une règle ne
+sait pas où elle est, ni si elle est la dernière ; le moteur arrête une branche quand elle devient plus petite que 0,3 pixel, ce qu'elle ne
+peut pas lire. Deux façons de faire, à comparer sur les deux arbres :</p>
+<ul>
+  <li><strong>La fin au hasard</strong> (CFDG 2, strictement hors contexte) : le corps de la Récursion est une boîte <strong>Au hasard</strong> entre
+    « continuer » (la branche et ses filles, 92 %) et « finir » (des feuilles, et plus rien, 8 %). Le bout d'un rameau, c'est là où le hasard a
+    choisi de finir : les feuilles viennent à toutes les hauteurs, et une fin précoce met de grandes feuilles sur une grosse branche.</li>
+  <li><strong>Un compteur</strong> (le paramètre <code>natural n</code> de CFDG 3) : le réglage <strong>compteur</strong> de la Récursion donne
+    sa valeur au premier appel ; chaque Suite le transmet diminué de 1, sans descendre sous 0 (le <code>n _ 1</code> de CFDG 3, permis en mode pur,
+    sans <code>CF::Impure</code>). La boîte <strong>Au bout</strong> dessine « continuer » tant qu'il est positif, « fin » quand il vaut 0 : les feuilles
+    sont toutes au bout, à la même profondeur. La boîte <strong>Compteur</strong> donne sa valeur, pour faire varier autre chose selon la profondeur.</li>
+</ul>
+<pre>shape branche(natural n) {
+  SQUARE [y .5 s .1 1]
+  if (n &gt; 0) { branche(n _ 1) [y 1 r 25 s .7]  branche(n _ 1) [y 1 r -25 s .7] }
+  else       { CIRCLE [y 1 s .3] }
+}</pre>
 <p class="note">Pour qu'une récursion ne calcule pas de rameaux invisibles, ce qu'elle dessine doit avoir à peu près la taille de son repère :
 l'arrêt se décide sur le repère. Une branche très fine dans un grand repère disparaît plusieurs niveaux avant que la récursion s'arrête,
 et ces niveaux coûtent pour rien. L'arbre se dessine donc dans un repère agrandi, que la boîte Figure réduit.</p>
 <p><a class="essayer" href="index.html#oeuvre=3200">Seashellove en négatif (3200)</a>
-  <a class="essayer" href="index.html#exemple=arbreNoeuds">Arbre (nœuds)</a>
+  <a class="essayer" href="index.html#exemple=arbreNoeuds">Arbre, fin au hasard</a>
+  <a class="essayer" href="index.html#exemple=arbreCompteur">Arbre, feuilles au bout</a>
   <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a></p>
 
 <h3>Ouvrir un tableau en nœuds</h3>
@@ -339,14 +360,16 @@ de voir comment il est construit, puis de le transformer.</p>
   <tr><td rowspan="3">Combiner</td><td>Empiler</td><td>plusieurs motifs, dans l'ordre des couches</td></tr>
   <tr><td>Au hasard</td><td>une entrée tirée au sort selon des poids (les versions de CFDG)</td></tr>
   <tr><td>Présence</td><td>le motif, avec une probabilité</td></tr>
-  <tr><td rowspan="3">Récursion et groupes</td><td>Récursion et Suite</td><td>le motif se redessine en plus petit (la Suite, transformée, désigne la récursion) : voir <a href="#recursion">Récursion</a></td></tr>
+  <tr><td rowspan="4">Récursion et groupes</td><td>Récursion et Suite</td><td>le motif se redessine en plus petit (la Suite, transformée, désigne la récursion) : voir <a href="#recursion">Récursion</a> ; un <strong>compteur</strong> facultatif, diminué de 1 à chaque Suite</td></tr>
+  <tr><td>Au bout</td><td>« continuer » tant que le compteur de sa Récursion est positif, « fin » quand il vaut 0 : voir <a href="#bout">Savoir qu'on est au bout</a></td></tr>
   <tr><td>Groupe</td><td>un sous-graphe réutilisable</td></tr>
   <tr><td>Entrée du groupe</td><td>une prise réglable sur la boîte du groupe</td></tr>
   <tr><td rowspan="2">Fournies</td><td>Rosace</td><td>les rosaces en couches, réglées avec les panneaux habituels</td></tr>
   <tr><td>Flocon à branches</td><td>le flocon, réglé comme dans les panneaux</td></tr>
-  <tr><td rowspan="3">Valeurs</td><td>Nombre</td><td>une valeur (fixe ou au hasard ; figée ou par copie)</td></tr>
+  <tr><td rowspan="4">Valeurs</td><td>Nombre</td><td>une valeur (fixe ou au hasard ; figée ou par copie)</td></tr>
   <tr><td>Calcul</td><td>plus, moins, fois, div, min, max, mod, arrondi, sin, cos</td></tr>
   <tr><td>Index de copie</td><td>le rang de la copie dans une répétition (pour varier ou alterner)</td></tr>
+  <tr><td>Compteur</td><td>la valeur du compteur d'une Récursion (la profondeur qui reste)</td></tr>
   <tr><td rowspan="4">Sorties</td><td>Figure</td><td>rotation, échelle, couleur de départ ou palette. C'est un motif comme un autre : on peut la répéter (en grille, en cercle…) avant le tableau. Sans Figure, la couleur part du noir.</td></tr>
   <tr><td>Tableau en grille</td><td>lignes, colonnes, pas, fond, format, recadrer ; entrée « décor » (fond, cadre)</td></tr>
   <tr><td>Composition libre</td><td>tailles diverses sans chevauchement ; entrée « décor »</td></tr>

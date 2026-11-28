@@ -200,8 +200,12 @@ export const OEUVRES_NOEUDS = {
 };
 
 // --- un arbre : une branche, et à son bout deux ou trois branches plus petites, ou des feuilles ; du brun au vert ----------------
+// Deux façons de savoir qu'on est au bout d'un rameau, à comparer :
+// - fin = 'hasard' : strictement hors contexte (CFDG 2) ; la fin est tirée au sort à chaque branche ;
+// - fin = 'compteur' : un compteur transmis de branche en branche (le `natural n` de CFDG 3, diminué par `n _ 1`, permis en
+//   mode pur) ; les feuilles viennent quand il atteint 0, toutes au même niveau, donc toutes petites.
 
-function arbre() {
+function arbre(fin = 'hasard') {
   const c = constructeur();
   // une branche : un rectangle en relief (une tour qui s'éclaircit vers son axe), de longueur L = 2,8, de y = 0 à y = L.
   // Pourquoi 2,8 : la récursion s'arrête quand son repère fait moins de 0,3 pixel ; un rectangle de largeur 0,12 L a la taille
@@ -210,7 +214,7 @@ function arbre() {
   const L = 2.8;
   const ecorce = c.b('tour', { forme: 'SQUARE', raison: 0.9, z: 0.001, b: 0.05 }, {}, [40, 60]);
   const branche = c.b('transformer', { y: L / 2, s: 0.12 * L, sy: 1.04 * L }, { motif: ecorce }, [280, 60]);
-  const rec = c.b('recursion', {}, {}, [1000, 300]);
+  const rec = c.b('recursion', fin === 'compteur' ? { compteur: { choix: [9, 10, 11] } } : {}, {}, [1000, 300]);
   const suite = c.b('suite', { recursion: rec }, {}, [40, 360]);
   // à chaque niveau : plus vert, plus clair, plus saturé, avec un peu de hasard dans la teinte
   const derive = { z: 1, h: { hasard: [3, 11] }, sat: 0.035, b: 0.065 };
@@ -220,19 +224,21 @@ function arbre() {
     motif: c.b('transformer', { y: 0.98 * L, r: { hasard: [-6, 6] }, s: { hasard: [0.5, 0.64] }, ...derive }, { motif: suite }, [280, 580]),
   }, [520, 580]);
   const continuer = c.b('empiler', {}, { motifs: [branche, gauche, droite, milieu] }, [760, 300]);
-  // Le bout d'un rameau : la grammaire est hors contexte, une règle ne sait pas où elle est ni si elle est la dernière. Comme
-  // en CFDG, la fin est tirée au sort : la règle a deux versions, « continuer » (la branche et ses filles) et, plus rare,
-  // « finir » (trois feuilles en éventail, et plus rien). Le bout d'un rameau, c'est là où le hasard a choisi de finir.
+  // Le bout d'un rameau. Hors contexte, une règle ne sait pas où elle est ni si elle est la dernière : la fin est tirée au sort
+  // (« continuer », la branche et ses filles ; plus rarement « finir », trois feuilles en éventail et plus rien). Avec un
+  // compteur, la boîte « Au bout » choisit « finir » quand il atteint 0.
   const limbe = c.b('tour', { forme: 'PETALE', raison: 0.9, z: 0.001, b: 0.05 }, {}, [40, 760]);
   const feuilles = [-38, 0, 38].map((a, i) => { // une feuille de longueur 0,6 L, posée par sa base au bout du rameau
-    const l = 0.6 * L, rad = (a * Math.PI) / 180;
-    return c.b('transformer', { x: (-Math.sin(rad) * l) / 2, y: (Math.cos(rad) * l) / 2, r: 90 + a + (i - 1) * 4, s: l, sy: 0.26 * L,
+    const l = (fin === 'compteur' ? 0.9 : 0.6) * L, rad = (a * Math.PI) / 180;
+    return c.b('transformer', { x: (-Math.sin(rad) * l) / 2, y: (Math.cos(rad) * l) / 2, r: 90 + a + (i - 1) * 4, s: l, sy: (fin === 'compteur' ? 0.38 : 0.26) * L,
       z: 2, h: { hasard: [8, 32] }, sat: 0.25, b: 0.12 }, { motif: limbe }, [280, 700 + i * 120]);
   });
   const finir = c.b('empiler', {}, { motifs: feuilles }, [520, 800]);
-  c.lie(c.b('hasard', { poids: [0.92, 0.08] }, { motifs: [continuer, finir] }, [760, 560]), rec, 'corps');
-  // le tronc continue toujours (sinon, une fois sur douze, l'arbre ne serait qu'un bouquet de feuilles)
-  const med = c.b('medaillon', { echelle: 1 / L, couleur: { h: 26, sat: 0.55, b: 0.3, a: 1 } }, { motif: continuer }, [1240, 300]);
+  if (fin === 'compteur') c.lie(c.b('auBout', { recursion: rec }, { continuer, fin: finir }, [760, 560]), rec, 'corps');
+  else c.lie(c.b('hasard', { poids: [0.92, 0.08] }, { motifs: [continuer, finir] }, [760, 560]), rec, 'corps');
+  // au hasard, le tronc continue toujours (sinon, une fois sur douze, l'arbre ne serait qu'un bouquet de feuilles)
+  const med = c.b('medaillon', { echelle: 1 / L, couleur: { h: 26, sat: 0.55, b: 0.3, a: 1 } },
+    { motif: fin === 'compteur' ? rec : continuer }, [1240, 300]);
   // une ombre au sol, sous le tronc (le décor, dessiné sous l'arbre)
   const sol = c.b('transformer', { y: -0.03, s: 3, sy: 0.28, absolu: true, h: 40, sat: 0.18, b: 0.86 },
     { motif: c.b('tour', { forme: 'CIRCLE', raison: 0.93, b: -0.012 }, {}, [1000, 560]) }, [1240, 560]);
@@ -247,5 +253,6 @@ export const EXEMPLES_NOEUDS = {
   fleurNoeuds: { nom: 'Fleur (nœuds)', exemple: true, graine: 'fleur', graphe: fleur() },
   floconsNoeuds: { nom: 'Flocons alignés (nœuds)', exemple: true, graine: '3174', graphe: floconsAlignes() },
   succulentesNoeuds: { nom: 'Succulentes (nœuds)', exemple: true, graine: 'succulentes', graphe: succulentes() },
-  arbreNoeuds: { nom: 'Arbre (nœuds)', exemple: true, graine: 'chêne', graphe: arbre() },
+  arbreNoeuds: { nom: 'Arbre, fin au hasard (nœuds)', exemple: true, graine: 'chêne', graphe: arbre('hasard') },
+  arbreCompteur: { nom: 'Arbre, feuilles au bout (nœuds)', exemple: true, graine: 'chêne', graphe: arbre('compteur') },
 };

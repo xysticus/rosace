@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { developpePourImage, graineDeTexte, TAILLE_TOUR, deroule } from '../web/moteur.js';
 import { OEUVRES, EXEMPLES, compile, placementsSommets } from '../web/modele.js';
 import { BOITES, compileGraphe, valide, ErreurGraphe } from '../web/graphe.js';
+import { constructeur } from '../web/exemples_noeuds.js';
 
 // --- construire un graphe ---------------------------------------------------------------------------------------------------
 
@@ -467,4 +468,25 @@ test('rendu comme Context Free : par défaut partout ; décoché, « Ouvrir en n
   }
   assert.equal(enNoeuds({ ...OEUVRES['3174'], renduOrdinaire: true }).renduOrdinaire, true);
   assert.ok(!('renduOrdinaire' in enNoeuds(OEUVRES['3174'])));
+});
+
+test('compteur de récursion (natural n de CFDG 3, n _ 1) : « Au bout » choisit la fin quand il atteint 0', () => {
+  // une branche (un carré), deux filles ; au bout (compteur à 0), un disque ; compteur de départ 3 : niveaux 3, 2, 1 → 1 + 2 + 4
+  // carrés ; niveau 0 → 8 disques
+  const g = constructeur();
+  const rec = g.b('recursion', { compteur: 3 });
+  const suite = g.b('suite', { recursion: rec });
+  const carre = g.b('forme', { forme: 'SQUARE' });
+  const filles = [20, -20].map(r => g.b('transformer', { y: 1, r, s: 0.7 }, { motif: suite }));
+  const continuer = g.b('empiler', {}, { motifs: [carre, ...filles] });
+  const fin = g.b('forme', { forme: 'CIRCLE' });
+  g.lie(g.b('auBout', { recursion: rec }, { continuer, fin }), rec, 'corps');
+  const sortie = g.b('grille', { lignes: 1, colonnes: 1 }, { medaillon: rec });
+  const G = g.sortie(sortie);
+  const formes = deroule(developpePourImage(compileGraphe(G), { graine: 1, largeur: 400, hauteur: 400 })).map(t => t[25]);
+  assert.equal(formes.filter(f => f === 2).length, 7, 'carrés');
+  assert.equal(formes.filter(f => f === 1).length, 8, 'disques');
+  // sans compteur, « Au bout » est refusé
+  G.noeuds[rec].reglages.compteur = 0;
+  assert.throws(() => compileGraphe(G), /n'a pas de compteur/);
 });

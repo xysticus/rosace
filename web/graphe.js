@@ -48,8 +48,10 @@ export const BOITES = {
   empiler: { titre: 'Empiler', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: {} },
   hasard: { titre: 'Au hasard', famille: 'combiner', entrees: { motifs: 'motif*' }, sortie: 'motif', reglages: { poids: [] } },
   presence: { titre: 'Présence', famille: 'combiner', entrees: { motif: 'motif' }, sortie: 'motif', reglages: { probabilite: 0.5 } },
-  recursion: { titre: 'Récursion', famille: 'recursion', entrees: { corps: 'motif' }, sortie: 'motif', reglages: {} },
+  recursion: { titre: 'Récursion', famille: 'recursion', entrees: { corps: 'motif' }, sortie: 'motif', reglages: { compteur: 0 } },
   suite: { titre: 'Suite (récursion)', famille: 'recursion', entrees: {}, sortie: 'motif', reglages: { recursion: null } },
+  auBout: { titre: 'Au bout (compteur)', famille: 'recursion', entrees: { continuer: 'motif', fin: 'motif?' }, sortie: 'motif',
+    reglages: { recursion: null } },
   groupe: { titre: 'Groupe', famille: 'recursion', entrees: {}, sortie: 'motif', reglages: { nom: 'groupe', graphe: null, parametres: {} } },
   entreeGroupe: { titre: 'Entrée du groupe', famille: 'recursion', entrees: {}, sortie: 'nombre', reglages: { nom: 'valeur', defaut: 1 } },
   rosace: { titre: 'Rosace (couches)', famille: 'fournies', entrees: {}, sortie: 'motif',
@@ -58,6 +60,7 @@ export const BOITES = {
   nombre: { titre: 'Nombre', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: { valeur: 0, fige: false } },
   calcul: { titre: 'Calcul', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: { op: 'plus', a: 0, b: 0, fige: false } },
   index: { titre: 'Index de copie', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: {} },
+  compteur: { titre: 'Compteur', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: { recursion: null } },
   medaillon: { titre: 'Figure', famille: 'sorties', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { rotation: 0, echelle: 1, couleur: { h: 0, sat: 0, b: 0, a: 1 }, palette: [] } },
   grille: { titre: 'Tableau en grille', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
@@ -136,14 +139,33 @@ export function valide(G, chemin = '') {
     etat[id] = 2;
   };
   for (const id of Object.keys(N)) visite(id);
-  // chaque Suite est en amont du corps de sa Récursion
+  // chaque Suite (et chaque Au bout, chaque Compteur) est en amont du corps de sa Récursion
   for (const [id, n] of Object.entries(N)) {
-    if (n.type !== 'suite') continue;
-    const rec = N[n.reglages.recursion];
-    if (!rec || rec.type !== 'recursion') throw new ErreurGraphe(chemin + id, 'la Suite ne désigne pas une Récursion');
-    if (!enAmont(G, n.reglages.recursion).has(id)) throw new ErreurGraphe(chemin + id, 'la Suite doit être dans le corps de sa Récursion');
+    if (!VERS_RECURSION.has(n.type)) continue;
+    const titre = BOITES[n.type].titre, rec = N[n.reglages.recursion];
+    if (!rec || rec.type !== 'recursion') throw new ErreurGraphe(chemin + id, `${titre} ne désigne pas une Récursion`);
+    if (!enAmont(G, n.reglages.recursion).has(id)) throw new ErreurGraphe(chemin + id, `${titre} doit être dans le corps de sa Récursion`);
+    if (n.type !== 'suite' && !aUnCompteur(G, n.reglages.recursion)) {
+      throw new ErreurGraphe(chemin + id, `${titre} : la Récursion ${n.reglages.recursion} n'a pas de compteur (réglage « compteur » > 0)`);
+    }
   }
   if (G.sortie === undefined || !N[G.sortie]) throw new ErreurGraphe(chemin, 'pas de boîte de sortie');
+}
+
+// Les boîtes qui désignent une Récursion (réglage `recursion`).
+export const VERS_RECURSION = new Set(['suite', 'auBout', 'compteur']);
+
+// Le compteur d'une Récursion, comme un paramètre `natural n` de CFDG 3 : le premier appel le reçoit (réglage « compteur »),
+// chaque Suite le transmet diminué de 1 sans descendre sous 0 (`n _ 1`, permis en CFDG 3 pur), « Au bout » choisit selon lui.
+const aUnCompteur = (G, id) => {
+  const v = G.noeuds[id].reglages.compteur; // un nombre, ou une valeur au hasard ({ choix }, { hasard }), ou une valeur reliée
+  return G.liens.some(l => l.vers === id && l.entree === 'reglage:compteur') || (typeof v === 'number' ? v > 0 : !!v);
+};
+const varCompteur = (G, id) => `n:${G.prefixe ?? ''}${id}`;
+// sa valeur ici : la variable si le corps de la Récursion la transmet, sinon (aperçu d'une boîte seule) sa valeur de départ
+function compteurIci(G, id, ctx, version) {
+  const c = varCompteur(G, id);
+  return ctx.transmis?.includes(c) ? { var: c } : { max: [0, { arrondi: valeur(G, id, 'compteur', ctx, version) }] };
 }
 
 function enAmont(G, id, vus = new Set()) {
@@ -241,6 +263,7 @@ function expression(G, id, ctx, version) {
   if (n.type === 'nombre') e = valeur(G, id, 'valeur', ctx, version);
   else if (n.type === 'index') return { var: '#i' };
   else if (n.type === 'entreeGroupe') return { var: `p:${R.nom}` };
+  else if (n.type === 'compteur') return compteurIci(G, R.recursion, ctx, version);
   else if (n.type === 'calcul') {
     const a = valeur(G, id, 'a', ctx, version), b = valeur(G, id, 'b', ctx, version);
     e = {
@@ -266,7 +289,12 @@ function appelsDe(G, id, ctx, version) {
       return [{ forme: R.forme, t: {}, ...(R.forme === 'ANNEAU' || R.forme === 'ARC' ? { q: v('q'), alpha: { fois: [Math.PI / 180, v('alpha')] } } : {}) }];
     case 'tour': case 'rosace': case 'flocon': case 'chemin':
       return [{ regle: regleDe(G, id, ctx) }];
-    case 'recursion': case 'hasard': case 'medaillon':
+    case 'recursion': { // le premier appel : avec son compteur, s'il en a un (un entier naturel)
+      const ap = transmet({ regle: regleDe(G, id, ctx) }, ctx);
+      if (!aUnCompteur(G, id)) return [ap];
+      return [{ ...ap, params: { ...ap.params, [varCompteur(G, id)]: { max: [0, { arrondi: v('compteur') }] } } }];
+    }
+    case 'hasard': case 'medaillon':
       return [transmet({ regle: regleDe(G, id, ctx) }, ctx)];
     case 'groupe': { // les valeurs de ses entrées, calculées ici, deviennent les paramètres de sa règle
       const params = {};
@@ -274,10 +302,24 @@ function appelsDe(G, id, ctx, version) {
         const l = G.liens.find(x => x.vers === id && x.entree === `param:${p.nom}`);
         params[`p:${p.nom}`] = l ? expression(G, l.de, ctx, version) : (R.parametres?.[p.nom] ?? p.defaut);
       }
+      // les compteurs des Récursions qui l'entourent traversent le groupe
+      for (const c of ctx.transmis ?? []) if (c.startsWith('n:')) params[c] = { var: c };
       return [{ regle: regleDe(G, id, ctx), ...(Object.keys(params).length ? { params } : {}) }];
     }
-    case 'suite':
-      return [transmet({ regle: regleDe(G, R.recursion, ctx) }, ctx)];
+    case 'suite': { // l'appel à soi-même ; avec un compteur, diminué de 1 sans descendre sous 0
+      const ap = transmet({ regle: regleDe(G, R.recursion, ctx) }, ctx);
+      if (!aUnCompteur(G, R.recursion)) return [ap];
+      return [{ ...ap, params: { ...ap.params, [varCompteur(G, R.recursion)]: { max: [0, { plus: [compteurIci(G, R.recursion, ctx, version), -1] }] } } }];
+    }
+    case 'auBout': { // « continuer » tant que le compteur est positif, « fin » quand il vaut 0
+      const c = compteurIci(G, R.recursion, ctx, version);
+      const sous = (e, si) => {
+        let aps = appelsDe(G, arr[e][0].de, ctx, version);
+        if (aps.length !== 1 || aps[0].si !== undefined) aps = [transmet({ regle: regleEnveloppe(aps, ctx, version) }, ctx)];
+        return aps.map(ap => ({ ...ap, si }));
+      };
+      return [...sous('continuer', c), ...(arr.fin ? sous('fin', { plus: [0.5, { fois: [-1, c] }] }) : [])];
+    }
     case 'transformer': {
       // ordre des clés = ordre des tirages au hasard : échelle puis rotation, comme la version 1 (la transformation, elle, suit
       // toujours l'ordre canonique : translation, rotation, échelle)
@@ -419,9 +461,13 @@ function regleDe(G, id, ctx) {
         : [{ appels: [forme] }];
       break;
     }
-    case 'recursion':
+    case 'recursion': { // avec un compteur, toutes les règles de son corps le transmettent (les Suites le lisent)
+      const avant = ctx.transmis;
+      if (aUnCompteur(G, id)) ctx.transmis = [...(avant ?? []), varCompteur(G, id)];
       ctx.regles[nom] = versionsDe(G, arrivees(G, id).corps[0].de, ctx);
+      ctx.transmis = avant;
       break;
+    }
     case 'hasard':
       ctx.regles[nom] = versionsDe(G, id, ctx);
       break;
@@ -430,7 +476,7 @@ function regleDe(G, id, ctx) {
       break;
     case 'groupe': { // ses règles intérieures voient ses entrées (et seulement les siennes)
       const sous = { ...R.graphe, prefixe: `${cle}/` }, avant = ctx.transmis;
-      ctx.transmis = parametresDuGroupe(n).map(p => `p:${p.nom}`);
+      ctx.transmis = [...parametresDuGroupe(n).map(p => `p:${p.nom}`), ...(avant ?? []).filter(c => c.startsWith('n:'))];
       ctx.regles[nom] = versionsDe(sous, sous.sortie, ctx);
       ctx.transmis = avant;
       break;
@@ -551,10 +597,10 @@ export function grouperBoites(G, ids, nom = 'groupe') {
   if (BOITES[G.noeuds[sortie].type].sortie !== 'motif') throw new Error('la sortie d\'un groupe doit être un motif');
   for (const id of S) {
     const n = G.noeuds[id];
-    if (n.type === 'suite' && !S.has(n.reglages.recursion)) throw new Error(`la Suite ${id} serait séparée de sa Récursion`);
+    if (VERS_RECURSION.has(n.type) && !S.has(n.reglages.recursion)) throw new Error(`${BOITES[n.type].titre} ${id} serait séparée de sa Récursion`);
     if (n.type === 'recursion') {
       for (const [k, m] of Object.entries(G.noeuds)) {
-        if (m.type === 'suite' && m.reglages.recursion === id && !S.has(k)) throw new Error(`la Récursion ${id} serait séparée de sa Suite ${k}`);
+        if (VERS_RECURSION.has(m.type) && m.reglages.recursion === id && !S.has(k)) throw new Error(`la Récursion ${id} serait séparée de sa boîte ${k}`);
       }
     }
   }
@@ -611,7 +657,7 @@ export function degrouperBoite(G, gid) {
     if (remplace[id]) continue;
     const n = G.noeuds[k];
     n.x = groupe.x + n.x - x0 - 300; n.y = groupe.y + n.y - y0;
-    if (n.type === 'suite') n.reglages.recursion = nouveaux[n.reglages.recursion] ?? n.reglages.recursion;
+    if (VERS_RECURSION.has(n.type)) n.reglages.recursion = nouveaux[n.reglages.recursion] ?? n.reglages.recursion;
     void id;
   }
   const sortie = nouveaux[g.sortie];

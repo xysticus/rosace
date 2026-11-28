@@ -4,7 +4,7 @@
 //
 // Le graphe est modifié en place ; change() prévient la page (redessiner, adresse). Annuler / rétablir : instantanés JSON.
 
-import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite, parametresDuGroupe, nouvelId, SORTIES } from './graphe.js';
+import { BOITES, OPERATIONS, range, compileGraphe, grouperBoites, degrouperBoite, parametresDuGroupe, nouvelId, SORTIES, VERS_RECURSION } from './graphe.js';
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
 import { RenduGL, hsbVersRgb } from './rendu_gl.js';
 import { PAPIERS_PEINTS, FRISES } from './symetries.js';
@@ -29,7 +29,7 @@ const REGLAGES = {
   tailleMin: ['taille mini', 0.1, 3], tailleMax: ['taille maxi', 0.1, 3], largeur: ['largeur', 1, 30], hauteur: ['hauteur', 1, 30],
   ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'une figure', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
   dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3], epaisseur: ['épaisseur', 0.002, 0.3],
-  ordre: ['ordre', 1, 24], axe: ['axe du miroir (°)', 0, 180],
+  ordre: ['ordre', 1, 24], axe: ['axe du miroir (°)', 0, 180], compteur: ['compteur (0 : sans)', 0, 16],
   angle: ['angle (°)', 30, 150], recadrer: ['recadrer (largeur ; 0 : auto)', 0, 20],
 };
 // a et b désignent ailleurs l'opacité et la luminosité : pour le pavage, ce sont les côtés de la maille
@@ -74,6 +74,7 @@ function sousTitreDe(n) {
     calcul: `${R.op}${R.fige ? ', figée' : ''}`, chemin: R.mode === 'tracer' ? 'tracé' : 'rempli',
     symetrie: `${R.groupe === 'diedral' ? 'D' : 'C'}${typeof R.ordre === 'number' ? R.ordre : 'n'}`,
     pavage: R.groupe, pavageTableau: R.groupe, frise: `${R.groupe}${R.trace === 'cadre' ? ', en cadre' : ''}`, nombre: R.fige ? 'figée' : 'par copie', suite: `→ ${R.recursion}`,
+    auBout: `→ ${R.recursion}`, compteur: `de ${R.recursion}`, recursion: R.compteur && R.compteur !== 0 ? 'avec compteur' : '',
     groupe: `${R.nom} (${Object.keys(R.graphe?.noeuds ?? {}).length} boîtes)`,
     rosace: R.rosace ?? '', flocon: R.branches ? `${R.branches.bras} bras` : '', entreeGroupe: R.nom ?? '',
   }[n.type] ?? '';
@@ -395,6 +396,7 @@ export class EditeurNoeuds {
         champ.classList.toggle('invalide', val === undefined);
         if (val === undefined) return;
         if (typeof val === 'number' && ENTIERS.has(cle)) val = Math.max(1, Math.round(val));
+        if (typeof val === 'number' && cle === 'compteur') val = Math.max(0, Math.round(val)); // un entier naturel
         R[cle] = val;
         champ.value = fmt(val);
         this.modifie(true);
@@ -632,7 +634,7 @@ export class EditeurNoeuds {
     }
     for (const k of Object.values(nouveaux)) { // une Suite collée sans sa Récursion garde la sienne si elle est ici
       const n = G.noeuds[k];
-      if (n.type === 'suite') n.reglages.recursion = nouveaux[n.reglages.recursion] ?? (G.noeuds[n.reglages.recursion]?.type === 'recursion' ? n.reglages.recursion : null);
+      if (VERS_RECURSION.has(n.type)) n.reglages.recursion = nouveaux[n.reglages.recursion] ?? (G.noeuds[n.reglages.recursion]?.type === 'recursion' ? n.reglages.recursion : null);
     }
     G.liens.push(...pp.liens.map(l => ({ ...l, de: nouveaux[l.de], vers: nouveaux[l.vers] })));
     this.choix = new Set(Object.values(nouveaux));
@@ -695,7 +697,7 @@ export class EditeurNoeuds {
     }
     delete G.noeuds[id];
     G.liens = G.liens.filter(l => l.de !== id && l.vers !== id);
-    for (const n of Object.values(G.noeuds)) if (n.type === 'suite' && n.reglages.recursion === id) n.reglages.recursion = null;
+    for (const n of Object.values(G.noeuds)) if (VERS_RECURSION.has(n.type) && n.reglages.recursion === id) n.reglages.recursion = null;
     this.choix.delete(id);
     if (this.selection === id) this.selection = null;
     if (enregistre) this.modifie();
@@ -711,7 +713,7 @@ export class EditeurNoeuds {
       type, reglages: structuredClone(BOITES[type].reglages),
       x: Math.round((w / 2 - this.vue.x) / this.vue.z - LARGEUR_BOITE / 2), y: Math.round((h / 2 - this.vue.y) / this.vue.z - 60),
     };
-    if (type === 'suite') G.noeuds[id].reglages.recursion = Object.keys(G.noeuds).find(n => G.noeuds[n].type === 'recursion') ?? null;
+    if (VERS_RECURSION.has(type)) G.noeuds[id].reglages.recursion = Object.keys(G.noeuds).find(n => G.noeuds[n].type === 'recursion') ?? null;
     if (type === 'groupe') {
       G.noeuds[id].reglages.graphe = { noeuds: { n0: { type: 'forme', x: 40, y: 40, reglages: structuredClone(BOITES.forme.reglages) } }, liens: [], sortie: 'n0' };
     }
@@ -799,7 +801,7 @@ export class EditeurNoeuds {
     garde.add(id);
     for (const k of [...garde]) {
       const n = G.noeuds[k];
-      if (n.type === 'suite' && G.noeuds[n.reglages.recursion]) { garde.add(n.reglages.recursion); this.enAmont(n.reglages.recursion, garde); }
+      if (VERS_RECURSION.has(n.type) && G.noeuds[n.reglages.recursion]) { garde.add(n.reglages.recursion); this.enAmont(n.reglages.recursion, garde); }
     }
     const medPrincipal = Object.values(P.noeuds).find(n => n.type === 'medaillon')?.reglages;
     const fond = P.noeuds[P.sortie]?.reglages.fond ?? { h: 0, sat: 0, b: 0 };
@@ -867,7 +869,7 @@ export class EditeurNoeuds {
       if (lies.has(cle)) { champs.push(el('div', { class: 'champ' }, el('span', {}, libelle(n.type, cle)), el('span', { class: 'aide' }, 'reliée à une valeur'))); continue; }
       if (estValeur(v)) {
         const [, min, max] = reglage(n.type, cle) ?? [cle, -10, 10];
-        champs.push(o.champ(libelle(n.type, cle), R, cle, { min, max, pas: ENTIERS.has(cle) ? 1 : 0.001, aleatoire: true,
+        champs.push(o.champ(libelle(n.type, cle), R, cle, { min, max, pas: ENTIERS.has(cle) || cle === 'compteur' ? 1 : 0.001, aleatoire: true,
           vide: cle === 'sy' ? 'comme x' : undefined }));
       } else if (cle === 'forme') {
         const formes = n.type === 'forme' ? Object.keys(FORMES) : Object.keys(FORMES).filter(f => f !== 'ANNEAU' && f !== 'ARC');

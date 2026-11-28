@@ -65,7 +65,8 @@ par minimaleye (n° 3197).
 
 Les exemples montrent le reste : flocons à branches, rosaces de pierre et de pétales, médaillons de glace (des flocons dans des
 rosaces), rosaces libres (chemins), papier peint (p6m), et, en graphe, une fleur, des flocons alignés, des chemins, un pavage
-avec sa frise, des succulentes, un arbre. Le flocon reprend celui des vitres du tableau « hiver » d'un autre projet ; les rosaces sont la
+avec sa frise, des succulentes, et deux arbres qui comparent deux façons de poser des feuilles au bout des rameaux (la fin
+tirée au sort, hors contexte comme en CFDG 2 ; un compteur, comme les paramètres `natural` de CFDG 3). Le flocon reprend celui des vitres du tableau « hiver » d'un autre projet ; les rosaces sont la
 version à plat des médaillons 3D d'un autre projet (pierre, verre et pétales).
 
 ## Fidèle à Context Free
