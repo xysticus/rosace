@@ -8,68 +8,48 @@ Page : https://xysticus.github.io/rosace/ · guide : https://xysticus.github.io/
 
 <p align="center"><img src="exemples/imgs/full_3182.jpg" alt="Tableau froid 2 : seize figures colorées" width="420"></p>
 
-## Utilisation
+## Ce qu'on peut faire
 
-Choisir un tableau (une des six œuvres d'origine, un exemple, ou un des siens), puis tout régler dans les panneaux :
+- **Des formes** : triangle, disque, carré, pétale, goutte, losange, éventail, lance, anneau, arc, et des **chemins** libres
+  (l'attribut `d` d'un chemin SVG, dessiné dans Inkscape par exemple), remplis ou tracés. Une **tour** redessine une forme en la
+  réduisant, en dégradé : c'est le relief de presque tout.
+- **Des répétitions et des symétries** : en cercle, en ligne, en grille, aux sommets d'un polygone ; symétries Cn et Dn ; les
+  17 groupes de papier peint et les 7 frises, en fond, en cadre ou pour tout le tableau ; une **tuile périodique** qui se
+  raccorde sans couture (papier peint, tissu, fond d'écran).
+- **Des récursions** : une figure qui se redessine en plus petit, avec des versions tirées au sort selon leur poids, comme les
+  règles de CFDG.
+- **Le hasard** : toute valeur peut être fixe (`15`), choisie dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Il
+  dépend de la **graine** : la même graine donne la même image. **Galerie** montre le tableau avec d'autres graines.
+- **Des générateurs tout faits** : la **rosace** en couches (disques, anneaux, pétales, perles, satellites, arcs…) et le
+  **flocon à branches**.
+- **Des dispositions** : grille, composition libre (tailles diverses, sans chevauchement), pavage ; formats carré, 16:9, 4:3,
+  A4/A3, en portrait ou en paysage.
+
+Un tableau se garde par son **lien** (l'adresse contient tout), dans « Mes tableaux » (ce navigateur) ou en fichier JSON ; le
+menu **⋯** exporte une image PNG (2000 ou 4000 px, ou pour impression A4 ou A3 à 300 dpi).
+
+## Deux façons de composer
+
+**Les panneaux**, le modèle des œuvres d'origine (couronnes et récursion de CFDG, ici appelées cercles) :
 
 - **Tableau** : comment poser les figures (grille, composition libre, pavage), marge, couleur du fond ;
-- **Figure : départ** : rotation, échelle et couleur que reçoit chaque figure ;
-- **Figure : récursion** : les versions, tirées au sort selon leur poids ; chacune dessine des cercles de motifs puis relance la
-  figure en plus petit (échelle, rotation, couche, dérive de couleur) ;
+- **Figure : départ** : le type de figure (cercles et récursion, flocon à branches, rosace), rotation, échelle, couleur ou
+  palette ;
+- **Figure : récursion** : les versions, tirées au sort ; chacune dessine des cercles de motifs puis relance la figure en plus
+  petit (échelle, rotation, couche, dérive de couleur) ;
 - **Cercles fixes** : dessinés une fois sous la figure ;
 - **Motifs** : ce que répète un cercle : des tours posées (position, rotation, échelle), avec des versions au hasard ;
-- **Tours** : une forme (triangle, disque, carré) redessinée en se réduisant, en dégradé.
+- **Tours** : une forme redessinée en se réduisant, en dégradé ;
+- **Rosaces**, pour une figure de type rosace : la pile de couches.
 
-Une figure peut aussi être un **flocon à branches** (exemple « Flocons à branches ») : des bras identiques autour d'un cœur,
-des ramifications par paires symétriques, sur un ou plusieurs niveaux ; nombre, position, longueur et angle des ramifications
-peuvent être tirés au sort, et chaque segment est dessiné par une tour. Il reprend le flocon des vitres du tableau « hiver »
-d'un autre projet (polyèdres).
+**Le graphe de boîtes**, à la manière des Geometry Nodes de Blender (voir [etude_noeuds.md](etude_noeuds.md)) : sources,
+placements, combinaisons, récursion, groupes, valeurs, sorties, reliés librement. Sur ordinateur, le graphe s'édite à gauche de
+l'image ; sur téléphone, on règle ses boîtes en liste. « Ouvrir en nœuds » (menu ⋯) traduit n'importe quel tableau des
+panneaux en graphe, avec la même image.
 
-**Graphe de boîtes** (voir [etude_noeuds.md](etude_noeuds.md)) : un tableau peut aussi se composer en reliant des
-boîtes, à la manière des Geometry Nodes de Blender (exemples « Fleur (nœuds) » et « Flocons alignés (nœuds) ») ; sur
-ordinateur, le graphe s'édite à gauche de l'image ; sur téléphone, on règle seulement ses boîtes. « Ouvrir en nœuds » (menu
-⋯) traduit n'importe quel tableau en graphe, avec la même image.
+## Les œuvres d'origine et les exemples
 
-**Chemins** (formes libres, comme les `path` de CFDG) : on colle l'attribut `d` d'un chemin SVG (dessiné dans Inkscape, par
-exemple), rempli ou tracé (épaisseur, jointures, extrémités), avec son relief ; dans le graphe (boîte Chemin) et dans les
-rosaces (couche « chemin SVG » pour les filets et motifs libres, pétales libres). Exemples « Chemins (nœuds) » et « Rosaces
-libres (chemins) ».
-
-**Symétries** : boîte Symétrie (Cn, Dn) ; les 17 groupes de papier peint et les 7 frises, en fond (Pavage), en cadre (Frise)
-ou pour tout le tableau (disposition « pavage », aussi dans les panneaux). Les copies identiques sont dessinées par le
-processeur graphique : un pavage de millions de formes reste instantané. Une **tuile périodique** se raccorde sans couture (papier
-peint, tissu, fond d'écran) : l'export PNG la donne, et la page la montre répétée. Exemples « Papier peint (p6m) » et « Pavage et frise
-(nœuds) ».
-
-Une figure peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
-(disques, anneaux, pétales pleins ou évidés de cinq formes, perles, satellites qui sont eux-mêmes des rosaces, reliés par des
-rayons, rosace au centre, arcs traversants coupés au cerclage, anneaux de pétales tordus d'un anneau au suivant). Chaque couche
-a sa probabilité d'être dessinée, son relief et sa couleur. Une **palette** fait tirer à chaque figure une de ses couleurs, et
-la **composition libre** pose des figures de tailles diverses au hasard, sans qu'elles se chevauchent. C'est la version à plat
-des médaillons 3D d'un autre projet (pierre, verre et pétales). Une couche peut aussi être un **flocon à branches** : c'est ce que
-montre l'exemple « Médaillons de glace » (une pièce de glace en dégradé, son pourtour en relief, un à trois flocons superposés).
-
-Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
-dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;
-**Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **⋯** exporte une image PNG (2000 ou 4000 px, ou pour
-impression A4 ou A3 à 300 dpi) ou le tableau en JSON, et importe un JSON. Le tableau peut être carré, en 16:9, 4:3, A4/A3,
-en portrait ou en paysage (réglage « format » du panneau Tableau). **Galerie** montre le tableau avec d'autres graines, en vignettes : un clic prend la
-graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
-
-## Comment c'est fait
-
-- `web/moteur.js` développe une grammaire à la manière de CFDG (règles à versions pondérées, transformations, couleurs relatives,
-  récursion arrêtée à 0,3 pixel) en une liste de **tours** : une tour est une forme redessinée en se réduisant, en dégradé. Le moteur
-  la reconnaît et ne la déroule pas.
-- `web/calcul.js` fait ce calcul dans un *worker* : la page reste vivante (un petit anneau tourne pendant le calcul), et un nouveau réglage
-  interrompt le calcul en cours.
-- `web/rendu_gl.js` dessine les tours en WebGL 2 instancié : c'est le processeur graphique qui déroule leurs étages (1 à 10 millions
-  de formes par tableau). Par défaut, il peint comme Context Free (mélange de chaque forme selon sa couverture du pixel, même
-  ordre de dessin), vérifié contre le logiciel lui-même : voir la section 9 de [etude_faisabilite.md](etude_faisabilite.md).
-- Le hasard est piloté par une **graine**, et il est positionnel : chaque figure, chaque branche a sa propre graine tirée de sa
-  place dans l'arbre. La même graine donne la même image, quelle que soit la résolution.
-- `web/modele.js` : le modèle d'un tableau (ce que l'interface édite) et cinq des œuvres d'origine, traduites (la sixième, 3200,
-  est un graphe de boîtes : `web/exemples_noeuds.js`).
+Les six œuvres que j'avais publiées dans la galerie de Context Free, traduites (« voir l'original » les montre à côté) :
 
 | œuvre | fichier d'origine |
 |---|---|
@@ -78,17 +58,49 @@ graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
 | Flocons alignés, fond blanc (n° 3175) | `exemples/cfdg/FloconsAlignes5(1).cfdg` |
 | Tableau froid 2 (n° 3182) | `exemples/cfdg/TableauFroid2.cfdg` |
 | Fleurs des champs (n° 3189) | `exemples/cfdg/FleursDesChamps2.cfdg` |
-| Seashellove en négatif (n° 3200, en graphe dans `web/exemples_noeuds.js`) | `exemples/cfdg/seashellovePyramixNegative.cfdg` |
+| Seashellove en négatif (n° 3200) | `exemples/cfdg/seashellovePyramixNegative.cfdg` |
 
-Le principe des tours vient de *Voronoi*, par AK (galerie Context Free n° 1288).
+Le principe des tours vient de *Voronoi*, par AK (galerie Context Free n° 1288) ; 3200 est une variation sur *seashelllove*,
+par minimaleye (n° 3197).
 
-L'étude de faisabilité : [etude_faisabilite.md](etude_faisabilite.md).
+Les exemples montrent le reste : flocons à branches, rosaces de pierre et de pétales, médaillons de glace (des flocons dans des
+rosaces), rosaces libres (chemins), papier peint (p6m), et, en graphe, une fleur, des flocons alignés, des chemins, un pavage
+avec sa frise, des succulentes. Le flocon reprend celui des vitres du tableau « hiver » d'un autre projet ; les rosaces sont la
+version à plat des médaillons 3D d'un autre projet (pierre, verre et pétales).
+
+## Fidèle à Context Free
+
+Le moteur suit la sémantique de CFDG (couleurs relatives, ordre de dessin par `z`, arrêt à 0,3 pixel). Par défaut, le rendu
+peint aussi **comme Context Free** : chaque forme se mélange au pixel selon la part qu'elle en couvre, l'une après l'autre, à
+z égal la plus grande d'abord, avec l'arithmétique sur 8 bits de sa bibliothèque de dessin. C'est ce qui donne aux détails plus
+petits qu'un pixel l'aspect des originaux. Le tout a été vérifié forme par forme contre `cfdg`, Context Free compilé depuis ses
+sources (section 9 de [etude_faisabilite.md](etude_faisabilite.md)). La case « rendu comme Context Free », sous l'image, permet
+de revenir au rendu ordinaire. Seuls les tirages au hasard diffèrent de ceux de la galerie (le générateur n'est pas le même).
+
+## Comment c'est fait
+
+- `web/moteur.js` développe une grammaire à la manière de CFDG (règles à versions pondérées, transformations, couleurs relatives,
+  récursion arrêtée à 0,3 pixel) en une liste de **tours** : une tour est une forme redessinée en se réduisant, en dégradé. Le moteur
+  la reconnaît et ne la déroule pas. Un tableau trop riche n'est jamais coupé : deux passes rapides estiment le travail, et le
+  seuil d'arrêt est relevé juste assez.
+- Le hasard est **positionnel** : chaque figure, chaque branche a sa propre graine tirée de sa place dans l'arbre. La même graine
+  donne la même image, quelle que soit la résolution.
+- `web/calcul.js` fait ce calcul dans un *worker* : la page reste vivante (un petit anneau tourne pendant le calcul), et un nouveau
+  réglage interrompt le calcul en cours.
+- `web/rendu_gl.js` dessine les tours en WebGL 2 instancié : c'est le processeur graphique qui déroule leurs étages (1 à 10 millions
+  de formes par tableau). Les copies identiques (symétries, pavages) ne coûtent presque rien en rendu ordinaire.
+- `web/modele.js` : le modèle « en panneaux » et sa compilation, cinq des œuvres d'origine et les exemples ; `web/graphe.js` et
+  `web/noeuds.js` : le graphe de boîtes, sa traduction en grammaire et son éditeur ; `web/exemples_noeuds.js` : les exemples en
+  graphe et l'œuvre 3200 ; `web/chemins.js`, `web/symetries.js` : chemins SVG, groupes de symétrie.
+
+Les études : [faisabilité](etude_faisabilite.md), [programmation par nœuds](etude_noeuds.md),
+[chemins et groupes de symétrie](etude_chemins_symetries.md).
 
 ## Lancer en local
 
 ```
 python3 -m http.server 8765 -d web     # puis http://localhost:8765/
-node --test tests/*.test.js            # tests du moteur, du modèle, des liens
+node --test tests/*.test.js            # tests du moteur, du modèle, du graphe, des chemins, des symétries
                                        # et http://localhost:8765/essais.html : essais de l'éditeur et de la galerie
 ```
 
