@@ -4,8 +4,8 @@
 // « Mes tableaux » sont gardés dans ce navigateur (localStorage) ; l'export JSON et le lien permettent de les emporter.
 
 import { developpePourImage, graineDeTexte, couleurDeFond } from './moteur.js';
-import { OEUVRES, EXEMPLES, copie } from './modele.js';
-import { EXEMPLES_NOEUDS, compileTableau, formatDuTableau, estTuile } from './exemples_noeuds.js';
+import { OEUVRES as OEUVRES_PANNEAUX, EXEMPLES, copie } from './modele.js';
+import { EXEMPLES_NOEUDS, OEUVRES_NOEUDS as OEUVRES_GRAPHES, compileTableau, formatDuTableau, estTuile } from './exemples_noeuds.js';
 import { ErreurGraphe } from './graphe.js';
 import { EditeurNoeuds } from './noeuds.js';
 import { enNoeuds } from './conversion.js';
@@ -33,6 +33,7 @@ const mesTableaux = () => lisStockage(CLE_MES_TABLEAUX, {});
 
 let modele;          // le tableau édité
 let source = null;   // { type: 'oeuvre' | 'exemple', id } | { type: 'perso', nom } | null
+const OEUVRES = { ...OEUVRES_PANNEAUX, ...OEUVRES_GRAPHES };
 const TOUS_EXEMPLES = { ...EXEMPLES, ...EXEMPLES_NOEUDS };
 const COLLECTIONS = { oeuvre: OEUVRES, exemple: TOUS_EXEMPLES };
 // un tableau : ses panneaux (tableau, medaillon, motifs, tours) ou son graphe de boîtes

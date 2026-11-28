@@ -169,6 +169,36 @@ function succulentes() {
   return c.graphe;
 }
 
+// --- seashellove, pyramide en négatif (3200) : ni grille, ni hasard ; une coquille qui se ramifie sans fin ---------------------
+// compartiment : une tour de triangles qui fonce en se réduisant ; sea : une spirale de compartiments ; seashell : une spirale
+// de sea, chaque pas lançant une petite coquille sur le côté. Deux coquilles, la seconde petite, en haut à droite.
+
+function seashellove() {
+  const c = constructeur();
+  const compartiment = c.b('tour', { forme: 'TRIANGLE', raison: 0.98, z: 1, b: -0.015 }, {}, [40, 60]);
+  const sea = c.b('recursion', {}, {}, [760, 60]);
+  const suiteSea = c.b('suite', { recursion: sea }, {}, [40, 240]);
+  const pasSea = c.b('transformer', { x: 0.2411, y: 0.8404, r: 17.5, s: 0.618 }, { motif: suiteSea }, [280, 240]);
+  c.lie(c.b('empiler', {}, { motifs: [compartiment, pasSea] }, [520, 120]), sea, 'corps');
+  const shell = c.b('recursion', {}, {}, [1240, 300]);
+  const suiteShell = c.b('suite', { recursion: shell }, {}, [520, 420]);
+  const grande = c.b('transformer', { x: -0.8126, y: 0.1601, r: -25.1421, s: 0.9473, z: 20 }, { motif: suiteShell }, [760, 360]);
+  const petite = c.b('transformer', { x: -0.4421, y: -0.1653, r: -85.1421, s: 0.2361, z: 20 }, { motif: suiteShell }, [760, 560]);
+  c.lie(c.b('empiler', {}, { motifs: [sea, grande, petite] }, [1000, 300]), shell, 'corps');
+  const compo = c.b('empiler', {}, { motifs: [
+    c.b('transformer', { r: 30 }, { motif: shell }, [1480, 240]),
+    c.b('transformer', { x: 0.5, y: 2.4, r: -80, s: 0.18 }, { motif: shell }, [1480, 420]),
+  ] }, [1720, 300]);
+  const med = c.b('medaillon', { couleur: { h: 0, sat: 0, b: 1, a: 1 } }, { motif: compo }, [1960, 300]);
+  c.sortie(c.b('grille', { lignes: 1, colonnes: 1, pas: 1, marge: 0.05, format: 0.88, fond: { h: 0, sat: 0, b: 1 } }, { medaillon: med }, [2200, 300]));
+  return c.graphe;
+}
+
+// Les œuvres d'origine décrites par un graphe (elles s'ajoutent à celles de modele.js, décrites par panneaux).
+export const OEUVRES_NOEUDS = {
+  3200: { nom: 'Seashellove en négatif', fichier: 'seashellovePyramixNegative.cfdg', image: 'full_3200.jpg', graine: '3200', graphe: seashellove() },
+};
+
 export const EXEMPLES_NOEUDS = {
   pavageNoeuds: { nom: 'Pavage et frise (nœuds)', exemple: true, graine: 'pavage', graphe: pavageEtFrise() },
   cheminsNoeuds: { nom: 'Chemins (nœuds)', exemple: true, graine: 'chemins', graphe: chemins() },

@@ -64,7 +64,8 @@ graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
   de formes par tableau, en quelques dizaines de millisecondes sur ordinateur).
 - Le hasard est piloté par une **graine**, et il est positionnel : chaque médaillon, chaque branche a sa propre graine tirée de sa
   place dans l'arbre. La même graine donne la même image, quelle que soit la résolution.
-- `web/modele.js` : le modèle d'un tableau (ce que l'interface édite) et les cinq œuvres d'origine, traduites.
+- `web/modele.js` : le modèle d'un tableau (ce que l'interface édite) et cinq des œuvres d'origine, traduites (la sixième, 3200,
+  est un graphe de boîtes : `web/exemples_noeuds.js`).
 
 | œuvre | fichier d'origine |
 |---|---|
@@ -73,6 +74,7 @@ graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
 | Flocons alignés, fond blanc (n° 3175) | `exemples/cfdg/FloconsAlignes5(1).cfdg` |
 | Tableau froid 2 (n° 3182) | `exemples/cfdg/TableauFroid2.cfdg` |
 | Fleurs des champs (n° 3189) | `exemples/cfdg/FleursDesChamps2.cfdg` |
+| Seashellove en négatif (n° 3200, en graphe dans `web/exemples_noeuds.js`) | `exemples/cfdg/seashellovePyramixNegative.cfdg` |
 
 Le principe des tours vient de *Voronoi*, par AK (galerie Context Free n° 1288).
 

@@ -433,10 +433,10 @@ test('Frise : en ligne, et en cadre avec ses coins ; décor sous les médaillons
   assert.ok(Math.abs(r.vue.ppu - 200) < 1e-9, 'largeur 2 sur 400 px');
 });
 
-test('tous les exemples en graphe se compilent et se développent', async () => {
-  const { EXEMPLES_NOEUDS, compileTableau } = await import('../web/exemples_noeuds.js');
+test('tous les exemples et œuvres en graphe se compilent et se développent', async () => {
+  const { EXEMPLES_NOEUDS, OEUVRES_NOEUDS, compileTableau } = await import('../web/exemples_noeuds.js');
   const { developpePourImage } = await import('../web/moteur.js');
-  for (const [cle, m] of Object.entries(EXEMPLES_NOEUDS)) {
+  for (const [cle, m] of Object.entries({ ...EXEMPLES_NOEUDS, ...OEUVRES_NOEUDS })) {
     const r = developpePourImage(compileTableau(m), { graine: m.graine, largeur: 300, hauteur: 300 });
     assert.ok(r.nTours > 0, `${cle} : rien de dessiné`);
   }
