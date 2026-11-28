@@ -199,10 +199,42 @@ export const OEUVRES_NOEUDS = {
   3200: { nom: 'Seashellove en négatif', fichier: 'seashellovePyramixNegative.cfdg', image: 'full_3200.jpg', graine: '3200', graphe: seashellove() },
 };
 
+// --- un arbre : une branche, et à son bout deux ou trois branches plus petites ; la couleur passe du brun au vert -------------
+// Le feuillage n'est pas dessiné à part : il naît des derniers rameaux, très fins et très nombreux, déjà verts.
+
+function arbre() {
+  const c = constructeur();
+  // une branche : un rectangle en relief (une tour qui s'éclaircit vers son axe), de longueur L = 2,8, de y = 0 à y = L.
+  // Pourquoi 2,8 : la récursion s'arrête quand son repère fait moins de 0,3 pixel ; un rectangle de largeur 0,12 L a la taille
+  // (racine de l'aire) de son repère quand L ≈ 2,8. Rectangle et récursion s'arrêtent ensemble : pas de rameaux invisibles
+  // développés pour rien (douze fois plus de calcul). La Figure ramène l'arbre à sa taille (échelle 1 / 2,8).
+  const L = 2.8;
+  const ecorce = c.b('tour', { forme: 'SQUARE', raison: 0.9, z: 0.001, b: 0.05 }, {}, [40, 60]);
+  const branche = c.b('transformer', { y: L / 2, s: 0.12 * L, sy: 1.04 * L }, { motif: ecorce }, [280, 60]);
+  const rec = c.b('recursion', {}, {}, [1000, 300]);
+  const suite = c.b('suite', { recursion: rec }, {}, [40, 360]);
+  // à chaque niveau : plus vert, plus clair, plus saturé, avec un peu de hasard dans la teinte
+  const derive = { z: 1, h: { hasard: [3, 11] }, sat: 0.035, b: 0.065 };
+  const gauche = c.b('transformer', { y: 0.98 * L, r: { hasard: [8, 30] }, s: { hasard: [0.6, 0.78] }, ...derive }, { motif: suite }, [280, 260]);
+  const droite = c.b('transformer', { y: 0.98 * L, r: { hasard: [-30, -8] }, s: { hasard: [0.6, 0.76] }, ...derive }, { motif: suite }, [280, 420]);
+  const milieu = c.b('presence', { probabilite: 0.25 }, {
+    motif: c.b('transformer', { y: 0.98 * L, r: { hasard: [-6, 6] }, s: { hasard: [0.5, 0.64] }, ...derive }, { motif: suite }, [280, 580]),
+  }, [520, 580]);
+  c.lie(c.b('empiler', {}, { motifs: [branche, gauche, droite, milieu] }, [760, 300]), rec, 'corps');
+  const med = c.b('medaillon', { echelle: 1 / L, couleur: { h: 26, sat: 0.55, b: 0.3, a: 1 } }, { motif: rec }, [1240, 300]);
+  // une ombre au sol, sous le tronc (le décor, dessiné sous l'arbre)
+  const sol = c.b('transformer', { y: -0.03, s: 3, sy: 0.28, absolu: true, h: 40, sat: 0.18, b: 0.86 },
+    { motif: c.b('tour', { forme: 'CIRCLE', raison: 0.93, b: -0.012 }, {}, [1000, 560]) }, [1240, 560]);
+  c.sortie(c.b('grille', { lignes: 1, colonnes: 1, pas: 1, marge: 0.15, fond: { h: 45, sat: 0.12, b: 0.95 } },
+    { medaillon: med, decor: sol }, [1480, 300]));
+  return c.graphe;
+}
+
 export const EXEMPLES_NOEUDS = {
   pavageNoeuds: { nom: 'Pavage et frise (nœuds)', exemple: true, graine: 'pavage', graphe: pavageEtFrise() },
   cheminsNoeuds: { nom: 'Chemins (nœuds)', exemple: true, graine: 'chemins', graphe: chemins() },
   fleurNoeuds: { nom: 'Fleur (nœuds)', exemple: true, graine: 'fleur', graphe: fleur() },
   floconsNoeuds: { nom: 'Flocons alignés (nœuds)', exemple: true, graine: '3174', graphe: floconsAlignes() },
   succulentesNoeuds: { nom: 'Succulentes (nœuds)', exemple: true, graine: 'succulentes', graphe: succulentes() },
+  arbreNoeuds: { nom: 'Arbre (nœuds)', exemple: true, graine: 'chêne', graphe: arbre() },
 };

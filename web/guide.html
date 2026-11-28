@@ -238,6 +238,7 @@ chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Tableau en g
   <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a>
   <a class="essayer" href="index.html#exemple=cheminsNoeuds">Chemins (nœuds)</a>
   <a class="essayer" href="index.html#exemple=succulentesNoeuds">Succulentes (nœuds)</a>
+  <a class="essayer" href="index.html#exemple=arbreNoeuds">Arbre (nœuds)</a>
   <a class="essayer" href="index.html#exemple=pavageNoeuds">Pavage et frise (nœuds)</a></p>
 
 <h3>Se déplacer, relier</h3>
@@ -301,7 +302,14 @@ Suite --> Transformer (s .618 r 17.5 ...) --+--> Empiler --> Récursion « sea �
 </ul>
 <p class="note">Une branche s'arrête quand elle devient plus petite que 0,3 pixel, comme dans Context Free : chaque pas doit donc réduire
 un peu. Sans réduction, ou avec une échelle trop proche de 1, le calcul atteint son plafond (« plafond atteint » sous l'image).</p>
+<p>Un <strong>arbre</strong> est l'exemple type : une branche (un rectangle en relief), et à son bout deux Suites, l'une tournée à gauche,
+l'autre à droite, plus une troisième dans une boîte <strong>Présence</strong> (une fois sur quatre) ; angles et échelles au hasard. Chaque niveau
+est un peu plus vert et plus clair : le feuillage naît des derniers rameaux.</p>
+<p class="note">Pour qu'une récursion ne calcule pas de rameaux invisibles, ce qu'elle dessine doit avoir à peu près la taille de son repère :
+l'arrêt se décide sur le repère. Une branche très fine dans un grand repère disparaît plusieurs niveaux avant que la récursion s'arrête,
+et ces niveaux coûtent pour rien. L'arbre se dessine donc dans un repère agrandi, que la boîte Figure réduit.</p>
 <p><a class="essayer" href="index.html#oeuvre=3200">Seashellove en négatif (3200)</a>
+  <a class="essayer" href="index.html#exemple=arbreNoeuds">Arbre (nœuds)</a>
   <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a></p>
 
 <h3>Ouvrir un tableau en nœuds</h3>
