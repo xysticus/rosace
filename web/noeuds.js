@@ -27,7 +27,7 @@ const REGLAGES = {
   alpha: ['demi-ouverture (°)', 0, 180], valeur: ['valeur', -2, 2], rotation: ['rotation (°)', 0, 360], echelle: ['échelle', 0.1, 3],
   lignes: ['lignes', 1, 12], colonnes: ['colonnes', 1, 12], marge: ['marge', 0, 3], format: ['hauteur / largeur', 0.25, 4],
   tailleMin: ['taille mini', 0.1, 3], tailleMax: ['taille maxi', 0.1, 3], largeur: ['largeur', 1, 30], hauteur: ['hauteur', 1, 30],
-  ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'un médaillon', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
+  ecart: ['écart', 0.8, 1.6], rayon: ['rayon d\'une figure', 0.3, 2], defaut: ['valeur par défaut', -2, 2],
   dx: ['écart en x', 0, 3], dy: ['écart en y', 0, 3], epaisseur: ['épaisseur', 0.002, 0.3],
   ordre: ['ordre', 1, 24], axe: ['axe du miroir (°)', 0, 180],
   angle: ['angle (°)', 30, 150], recadrer: ['recadrer (largeur ; 0 : auto)', 0, 20],
@@ -777,7 +777,7 @@ export class EditeurNoeuds {
       return;
     }
     const avecApercu = BOITES[n.type].sortie === 'motif' || n.type === 'medaillon';
-    this.toileApercu = avecApercu ? el('canvas', { class: 'apercu', title: 'ce que dessine cette boîte, seule, en un médaillon' }) : null;
+    this.toileApercu = avecApercu ? el('canvas', { class: 'apercu', title: 'ce que dessine cette boîte, seule, en une figure' }) : null;
     this.texteApercu = el('div', { class: 'aide' });
     this.panneau.replaceChildren(el('div', { class: 'panneau ouvert-noeuds' },
       avecApercu ? el('figure', { class: 'cadre-apercu' }, this.toileApercu, this.texteApercu) : null,
@@ -791,8 +791,8 @@ export class EditeurNoeuds {
 
   // --- aperçu de la boîte choisie ------------------------------------------------------------------------------------------
 
-  // Le graphe de l'aperçu : la boîte choisie et ce qui l'alimente (plus la récursion d'une Suite), posée seule dans un médaillon
-  // aux couleurs du médaillon principal, sur le fond du tableau.
+  // Le graphe de l'aperçu : la boîte choisie et ce qui l'alimente (plus la récursion d'une Suite), posée seule dans une figure
+  // aux couleurs de la figure principale, sur le fond du tableau.
   grapheApercu(id) {
     const G = this.G, P = this.modele.graphe;
     const garde = this.enAmont(id);
@@ -806,10 +806,10 @@ export class EditeurNoeuds {
     const noeuds = Object.fromEntries([...garde].map(k => [k, G.noeuds[k]]));
     const liens = G.liens.filter(l => garde.has(l.de) && garde.has(l.vers));
     let entree = id;
-    if (G.noeuds[id].type === 'medaillon') { // le médaillon lui-même : son motif, avec ses propres réglages
+    if (G.noeuds[id].type === 'medaillon') { // la Figure elle-même : son motif, avec ses propres réglages
       noeuds['apercu:med'] = { type: 'medaillon', x: 0, y: 0, reglages: { ...G.noeuds[id].reglages } };
       entree = liens.find(l => l.vers === id)?.de;
-      if (!entree) throw new Error('le médaillon n\'a pas de motif');
+      if (!entree) throw new Error('la figure n\'a pas de motif');
     } else {
       const c = medPrincipal?.palette?.[0] ?? medPrincipal?.couleur ?? { h: 0, sat: 0, b: 0.8, a: 1 };
       noeuds['apercu:med'] = { type: 'medaillon', x: 0, y: 0, reglages: { rotation: 0, echelle: 1, couleur: { ...c }, palette: [] } };
@@ -925,7 +925,7 @@ export class EditeurNoeuds {
       } else if (cle === 'nom' && (n.type === 'groupe' || n.type === 'entreeGroupe')) {
         champs.push(el('label', { class: 'champ' }, el('span', {}, 'nom'),
           el('input', { value: v, onchange: e => this.renomme(n, e.target.value.trim()) })));
-      } else if (cle === 'palette') { // chaque médaillon tire une de ces couleurs (selon les poids) ; elle remplace la couleur
+      } else if (cle === 'palette') { // chaque figure tire une de ces couleurs (selon les poids) ; elle remplace la couleur
         const pal = v ?? [];
         champs.push(el('div', { class: 'sous-titre' }, pal.length ? 'palette (remplace la couleur)' : 'palette : aucune (la couleur sert)'));
         pal.forEach((c, i) => champs.push(el('div', { class: 'carte' },

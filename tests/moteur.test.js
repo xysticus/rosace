@@ -104,7 +104,7 @@ test('flocon à branches : six bras identiques (même graine), ramifications en 
   }
 });
 
-test('changer de type de médaillon, et revenir', async () => {
+test('changer de type de figure, et revenir', async () => {
   const { changeType } = await import('../web/modele.js');
   const m = structuredClone(OEUVRES['3174']);
   changeType(m, 'branches');

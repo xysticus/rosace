@@ -1,4 +1,4 @@
-// Le médaillon décrit par un graphe de boîtes reliées (à la manière des Geometry Nodes de Blender), et sa traduction en
+// Un tableau décrit par un graphe de boîtes reliées (à la manière des Geometry Nodes de Blender), et sa traduction en
 // grammaire pour moteur.js. Voir etude_noeuds.md.
 //
 // Un graphe : { noeuds: { id: { type, x, y, reglages } }, liens: [{ de, vers, entree, rang }], sortie: id }.
@@ -18,8 +18,9 @@ import { PAPIERS_PEINTS, FRISES, reseau as reseauDe, operationsParIndice, regles
 
 // --- le catalogue ----------------------------------------------------------------------------------------------------------
 // entrees : { nom: type } ; type 'motif', 'motif*' (plusieurs liens), 'motif?' (facultative) ; sortie : type de la sortie (ou null).
-// Un Médaillon est un motif comme un autre (rotation, échelle, couleur de départ ou palette) : il peut aller dans toute entrée de
-// motif, et un tableau peut recevoir n'importe quel motif (sans Médaillon, la couleur part du noir, comme dans Context Free).
+// Une Figure (boîte « medaillon » dans les fichiers) est un motif comme un autre (rotation, échelle, couleur de départ ou palette) :
+// elle peut aller dans toute entrée de motif, et un tableau peut recevoir n'importe quel motif (sans Figure, la couleur part du noir,
+// comme dans Context Free).
 export const BOITES = {
   forme: { titre: 'Forme', famille: 'sources', entrees: {}, sortie: 'motif', reglages: { forme: 'CIRCLE', q: 0.8, alpha: 180 } },
   tour: { titre: 'Tour', famille: 'sources', entrees: {}, sortie: 'motif',
@@ -57,7 +58,7 @@ export const BOITES = {
   nombre: { titre: 'Nombre', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: { valeur: 0, fige: false } },
   calcul: { titre: 'Calcul', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: { op: 'plus', a: 0, b: 0, fige: false } },
   index: { titre: 'Index de copie', famille: 'valeurs', entrees: {}, sortie: 'nombre', reglages: {} },
-  medaillon: { titre: 'Médaillon', famille: 'sorties', entrees: { motif: 'motif' }, sortie: 'motif',
+  medaillon: { titre: 'Figure', famille: 'sorties', entrees: { motif: 'motif' }, sortie: 'motif',
     reglages: { rotation: 0, echelle: 1, couleur: { h: 0, sat: 0, b: 0, a: 1 }, palette: [] } },
   grille: { titre: 'Tableau en grille', famille: 'sorties', entrees: { medaillon: 'motif', decor: 'motif?' }, sortie: null,
     reglages: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.5, format: 1, recadrer: 0, fond: { h: 0, sat: 0, b: 0 } } },
@@ -171,7 +172,7 @@ export function compileGraphe(G, graine = '') {
   } else {
     regles.START = [{ appels: placementsLibres(T, graine).map(([x, y, s]) => ({ regle: 'medaillon', t: { x, y, s } })) }];
   }
-  // ce que reçoit le tableau : un Médaillon (traduit comme en version 1), ou n'importe quel motif
+  // ce que reçoit le tableau : une Figure (traduite comme en version 1), ou n'importe quel motif
   const idMed = arrivees(G, G.sortie).medaillon[0].de;
   if (G.noeuds[idMed].type === 'medaillon') regles.medaillon = versionsMedaillon(G, idMed, ctx);
   else {
@@ -179,7 +180,7 @@ export function compileGraphe(G, graine = '') {
     version.appels = appelsDe(G, idMed, ctx, version);
     regles.medaillon = [version];
   }
-  // un décor (fond, cadre) : un motif dessiné sous les médaillons, dans les coordonnées du tableau
+  // un décor (fond, cadre) : un motif dessiné sous les figures, dans les coordonnées du tableau
   const decor = arrivees(G, G.sortie).decor?.[0]?.de;
   if (decor) {
     const version = {};
@@ -198,7 +199,7 @@ export function compileGraphe(G, graine = '') {
 // Le centre du tableau : celui d'une grille (de 0 à (colonnes - 1) × pas), l'origine pour une composition libre ou un pavage.
 export const centreTableau = (type, T) => (type === 'grille' ? [((T.colonnes - 1) * T.pas) / 2, ((T.lignes - 1) * T.pas) / 2] : [0, 0]);
 
-// Le médaillon : une version par couleur de la palette (ou la couleur), qui applique rotation, échelle et couleur à son motif.
+// La Figure : une version par couleur de la palette (ou la couleur), qui applique rotation, échelle et couleur à son motif.
 function versionsMedaillon(G, id, ctx) {
   const n = G.noeuds[id], R = n.reglages;
   const couleurs = R.palette?.length ? R.palette : [R.couleur];
@@ -208,7 +209,7 @@ function versionsMedaillon(G, id, ctx) {
       s: valeur(G, id, 'echelle', ctx, version), r: { var: 'rotation' },
       h: c.h, sat: c.sat, b: c.b, a: c.a === undefined || c.a === 1 ? 0 : (typeof c.a === 'number' ? c.a - 1 : { plus: [c.a, -1] }),
     });
-    // un motif en couleur absolue (Transformer « couleur absolue ») ne reçoit pas la couleur du médaillon : elle serait remplacée
+    // un motif en couleur absolue (Transformer « couleur absolue ») ne reçoit pas la couleur de la figure : elle serait remplacée
     // aussitôt, et la tirer au hasard décalerait les tirages suivants
     const sansCouleur = Object.fromEntries(Object.entries(exterieur).filter(([k]) => !['h', 'sat', 'b'].includes(k)));
     version.appels = appelsDe(G, arrivees(G, id).motif[0].de, ctx, version)
@@ -424,7 +425,7 @@ function regleDe(G, id, ctx) {
     case 'hasard':
       ctx.regles[nom] = versionsDe(G, id, ctx);
       break;
-    case 'medaillon': // un Médaillon placé dans un motif (par exemple répété en grille) : une version par couleur de la palette
+    case 'medaillon': // une Figure placée dans un motif (par exemple répété en grille) : une version par couleur de la palette
       ctx.regles[nom] = versionsMedaillon(G, id, ctx);
       break;
     case 'groupe': { // ses règles intérieures voient ses entrées (et seulement les siennes)
@@ -434,7 +435,7 @@ function regleDe(G, id, ctx) {
       ctx.transmis = avant;
       break;
     }
-    case 'rosace': // boîte fournie : les rosaces du médaillon de type rosace, derrière une règle (comme dans modele.js)
+    case 'rosace': // boîte fournie : les rosaces de la figure de type rosace, derrière une règle (comme dans modele.js)
       ctx.regles[nom] = [{ appels: [{ regle: reglesRosaces({ rosaces: R.rosaces, tours: R.tours, fond: ctx.fond, principale: R.rosace, chemins: ctx.chemins }, `${nom}:`, ctx.regles) }] }];
       break;
     case 'flocon': {

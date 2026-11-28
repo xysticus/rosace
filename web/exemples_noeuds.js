@@ -47,7 +47,7 @@ export function constructeur() {
 
 function fleur() {
   const c = constructeur();
-  // le nombre de pétales, tiré une fois par médaillon (figé), et le pas de la couronne : 360 / nombre
+  // le nombre de pétales, tiré une fois par figure (figé), et le pas du cercle : 360 / nombre
   const nb = c.b('nombre', { valeur: { choix: [8, 10, 12, 16] }, fige: true }, {}, [470, 330]);
   const pas = c.b('calcul', { op: 'div', a: 360 }, { 'reglage:b': nb }, [470, 170]);
   const petale = c.b('tour', { forme: 'PETALE', raison: 0.93, b: 0.05 }, {}, [40, 40]);

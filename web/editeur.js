@@ -39,8 +39,8 @@ export class Editeur {
       'dérive : c\'est ce qui fait les dégradés. Pour les rosaces, une tour sert de relief : sa forme est celle de la couche.',
       this.panneauTours());
     const debut = [
-      this.panneau('tableau', 'Tableau', 'La grille de médaillons et le fond.', this.panneauTableau()),
-      this.panneau('medaillon', 'Médaillon : départ', 'Ce que reçoit chaque médaillon de la grille.', this.panneauDepart()),
+      this.panneau('tableau', 'Tableau', 'La disposition des figures et le fond.', this.panneauTableau()),
+      this.panneau('medaillon', 'Figure : départ', 'Ce que reçoit chaque figure du tableau.', this.panneauDepart()),
     ];
     if (this.m.medaillon.type === 'rosace') {
       this.racine.replaceChildren(...debut,
@@ -62,11 +62,11 @@ export class Editeur {
       return;
     }
     this.racine.replaceChildren(...debut,
-      this.panneau('versions', 'Médaillon : récursion',
-        'À chaque étage, une version est tirée au sort selon son poids : elle dessine une ou des couronnes, puis relance le ' +
-        'médaillon en plus petit (la suite), jusqu\'à ce qu\'il soit plus petit qu\'un pixel.', this.panneauVersions()),
-      this.panneau('fixes', 'Couronnes fixes', 'Dessinées une fois, sous le médaillon, chacune avec sa couleur.', this.panneauFixes()),
-      this.panneau('motifs', 'Motifs', 'Une couronne répète un motif ; un motif pose des tours. Plusieurs versions : tirées au sort.',
+      this.panneau('versions', 'Figure : récursion',
+        'À chaque étage, une version est tirée au sort selon son poids : elle dessine un ou des cercles de motifs, puis relance la ' +
+        'figure en plus petit (la suite), jusqu\'à ce qu\'elle soit plus petite qu\'un pixel.', this.panneauVersions()),
+      this.panneau('fixes', 'Cercles fixes', 'Dessinés une fois, sous la figure, chacun avec sa couleur.', this.panneauFixes()),
+      this.panneau('motifs', 'Motifs', 'Un cercle répète un motif en tournant ; un motif pose des tours. Plusieurs versions : tirées au sort.',
         this.panneauMotifs()),
       tours,
     );
@@ -176,6 +176,7 @@ export class Editeur {
   optionsMotifs() { return Object.keys(this.m.motifs).map(n => [n, n]); }
   optionsTours() { return Object.keys(this.m.tours).map(n => [n, n]); }
 
+  // un cercle de motifs (le modèle l'appelle « couronne ») : motif, copies, pas
   couronne(c, retirer) {
     return h('div', { class: 'ligne-couronne' },
       this.choix('motif', this.optionsMotifs(), c, 'motif'),
@@ -234,18 +235,18 @@ export class Editeur {
       ...(PAPIERS_PEINTS[P.groupe]?.reseau === 'oblique' ? [this.champ('angle (°)', P, 'angle', { min: 30, max: 150, pas: 0.5 })] : []),
       this.champ('colonnes', P, 'colonnes', { min: 1, max: 16, entier: true, borne: [1, 60] }),
       this.champ('lignes', P, 'lignes', { min: 1, max: 16, entier: true, borne: [1, 60] }),
-      this.caseACocher('médaillons identiques (vraie symétrie)', P, 'identiques'),
+      this.caseACocher('figures identiques (vraie symétrie)', P, 'identiques'),
       this.caseACocher('tuile périodique (un motif à répéter sans couture)', P, 'tuile'),
       ...(P.tuile && !tuileDuPavage(P) ? [h('p', { class: 'aide' }, 'Un réseau oblique n\'a pas de tuile rectangulaire (sauf à 90°).')] : []),
     ] : T.disposition === 'libre' ? [
-      this.champ('médaillons', L, 'nombre', { min: 1, max: 60, entier: true, borne: [0, 400] }),
+      this.champ('figures', L, 'nombre', { min: 1, max: 60, entier: true, borne: [0, 400] }),
       this.champ('taille mini', L, 'tailleMin', { min: 0.1, max: 3, pas: 0.01, borne: [0.01, 100] }),
       this.champ('taille maxi', L, 'tailleMax', { min: 0.1, max: 3, pas: 0.01, borne: [0.01, 100] }),
       this.champ('largeur', L, 'largeur', { min: 2, max: 30, pas: 0.1, borne: [0.1, 1000] }),
       this.champ('hauteur', L, 'hauteur', { min: 2, max: 30, pas: 0.1, borne: [0.1, 1000] }),
-      this.champ('écart', L, 'ecart', { min: 0.8, max: 1.6, pas: 0.01, borne: [0.1, 10], titre: 'distance minimale entre deux médaillons, en somme des rayons' }),
-      this.champ('rayon d\'un médaillon', L, 'rayon', { min: 0.3, max: 2, pas: 0.01, borne: [0.01, 100],
-        titre: 'rayon d\'un médaillon de taille 1 (pour qu\'ils ne se chevauchent pas)' }),
+      this.champ('écart', L, 'ecart', { min: 0.8, max: 1.6, pas: 0.01, borne: [0.1, 10], titre: 'distance minimale entre deux figures, en somme des rayons' }),
+      this.champ('rayon d\'une figure', L, 'rayon', { min: 0.3, max: 2, pas: 0.01, borne: [0.01, 100],
+        titre: 'rayon d\'une figure de taille 1 (pour qu\'elles ne se chevauchent pas)' }),
     ] : [
       this.champ('lignes', T, 'lignes', { min: 1, max: 12, entier: true, borne: [1, 40] }),
       this.champ('colonnes', T, 'colonnes', { min: 1, max: 12, entier: true, borne: [1, 40] }),
@@ -274,7 +275,7 @@ export class Editeur {
   panneauDepart() {
     const M = this.m.medaillon;
     const type = { type: M.type ?? 'couronnes' };
-    const choixType = this.choix('type', [['couronnes', 'couronnes et récursion (CFDG)'], ['branches', 'flocon à branches'],
+    const choixType = this.choix('type', [['couronnes', 'cercles et récursion (CFDG)'], ['branches', 'flocon à branches'],
       ['rosace', 'rosace (couches)']], type, 'type');
     choixType.querySelector('select').addEventListener('change', () => { changeType(this.m, type.type); this.structure(); });
     const palette = M.palette ?? []; // ne pas créer la palette en affichant : le tableau serait vu comme modifié
@@ -285,7 +286,7 @@ export class Editeur {
       this.champ('échelle', M, 'echelle', { min: 0.1, max: 2, pas: 0.01, aleatoire: true }),
       h('div', { class: 'sous-titre' }, palette.length ? 'couleur de départ (remplacée par la palette)' : 'couleur de départ'),
       palette.length ? null : this.couleur(M.couleur, { opacite: true, teinteAleatoire: true }),
-      h('div', { class: 'sous-titre' }, 'palette : chaque médaillon tire une de ces couleurs'),
+      h('div', { class: 'sous-titre' }, 'palette : chaque figure tire une de ces couleurs'),
       ...palette.map((c, i) => h('div', { class: 'carte' },
         h('div', { class: 'entete' },
           h('input', { class: 'nom', value: c.nom ?? '', placeholder: 'nom', 'aria-label': 'nom de la couleur',
@@ -321,7 +322,7 @@ export class Editeur {
           h('div', { class: 'entete' }, this.nomRosace(nom),
             this.bouton('dupliquer', () => { rosaces[this.nouveauNom(rosaces, nom)] = structuredClone(R); this.structure(); }, { discret: true }),
             this.bouton('supprimer', () => { delete rosaces[nom]; this.structure(); },
-              { discret: true, desactive: utilisees.has(nom), titre: utilisees.has(nom) ? 'utilisée (médaillon, satellites ou centre)' : undefined })),
+              { discret: true, desactive: utilisees.has(nom), titre: utilisees.has(nom) ? 'utilisée (figure, satellites ou centre)' : undefined })),
           this.champ('ordre : pétales', R, 'petales', { min: 3, max: 48, entier: false, aleatoire: true, borne: [1, 200] }),
           this.champ('décalage des pétales', R, 'decalagePetales', { min: 0, max: 1, pas: 0.05, aleatoire: true,
             titre: 'en fraction du pas : 0,5 = un creux sur l\'axe au lieu d\'un pétale' }),
@@ -463,15 +464,15 @@ export class Editeur {
           this.bouton('supprimer', () => { vs.splice(i, 1); this.structure(); },
             { discret: true, desactive: vs.length === 1, titre: vs.length === 1 ? 'il faut au moins une version' : undefined })),
         this.champ('poids', v, 'poids', { min: 0, max: 5, pas: 0.05, borne: [0, 1000], apres: majProbas }),
-        h('div', { class: 'sous-titre' }, 'couronnes'),
+        h('div', { class: 'sous-titre' }, 'cercles de motifs'),
         ...v.couronnes.map((c, j) => this.couronne(c, () => { v.couronnes.splice(j, 1); this.structure(); })),
-        this.bouton('+ couronne', () => { v.couronnes.push(couronne(Object.keys(this.m.motifs)[0], 4)); this.structure(); },
+        this.bouton('+ cercle', () => { v.couronnes.push(couronne(Object.keys(this.m.motifs)[0], 4)); this.structure(); },
           { discret: true, desactive: !Object.keys(this.m.motifs).length }),
-        h('div', { class: 'sous-titre' }, 'suite : le médaillon suivant'),
+        h('div', { class: 'sous-titre' }, 'suite : la figure suivante'),
         this.champ('échelle', v.suite, 'echelle', { min: 0.05, max: 0.99, pas: 0.01, aleatoire: true, borne: [0.001, 0.999] }),
         this.champ('rotation (°)', v.suite, 'rotation', { min: -180, max: 180, pas: 0.5, aleatoire: true }),
         this.champ('couche (z)', v.suite, 'z', { min: -100, max: 200, pas: 1,
-          titre: 'plus grand : le médaillon suivant passe devant les tours de celui-ci' }),
+          titre: 'plus grand : la figure suivante passe devant les tours de celle-ci' }),
         this.derive(v.suite));
     });
     majProbas();
@@ -487,7 +488,7 @@ export class Editeur {
     return h('div', {}, this.choix('trait', this.optionsTours(), B, 'trait', { structure: true }), ...this.champsBranches(B));
   }
 
-  // Les réglages d'un flocon à branches (médaillon de type branches, ou couche « flocon » d'une rosace).
+  // Les réglages d'un flocon à branches (figure de type branches, ou couche « flocon » d'une rosace).
   champsBranches(B) {
     return [
       this.champ('bras', B, 'bras', { min: 2, max: 12, entier: true, borne: [1, 36] }),
@@ -517,9 +518,9 @@ export class Editeur {
         this.couronne(c, () => { fx.splice(i, 1); this.structure(); }),
         this.champ('échelle', c, 'echelle', { min: 0.1, max: 2, pas: 0.01, aleatoire: true }),
         this.champ('rotation (°)', c, 'rotation', { min: -180, max: 180, pas: 0.5, aleatoire: true,
-          titre: 'en plus de la rotation de départ du médaillon' }),
+          titre: 'en plus de la rotation de départ de la figure' }),
         this.couleur(c.couleur, { teinteAleatoire: true }))),
-      this.bouton('+ couronne fixe', () => {
+      this.bouton('+ cercle fixe', () => {
         fx.push({ ...couronne(Object.keys(this.m.motifs)[0], 4), echelle: 0.9, rotation: 0, couleur: { h: 120, sat: 0.5, b: 0.6 } });
         this.structure();
       }, { desactive: !Object.keys(this.m.motifs).length }));
@@ -536,7 +537,7 @@ export class Editeur {
         const carte = h('div', { class: 'carte' },
           h('div', { class: 'entete' }, this.nom(motifs, nom, 'motif'),
             this.bouton('supprimer', () => { delete motifs[nom]; this.structure(); },
-              { discret: true, desactive: utilises.has(nom), titre: utilises.has(nom) ? 'utilisé par une couronne' : undefined })),
+              { discret: true, desactive: utilises.has(nom), titre: utilises.has(nom) ? 'utilisé par un cercle' : undefined })),
           ...versions.map((v, i) => {
             const proba = h('span', { class: 'proba' });
             probas.push(proba);

@@ -2,6 +2,12 @@
 
 Écrit le 2026-11-28.
 
+> **Vocabulaire (2026-11-28).** Rosace a commencé par des tableaux de médaillons ; il fait maintenant de tout. L'interface dit
+> désormais **figure** pour ce que cette page appelle *médaillon* (la boîte « Médaillon » est devenue « Figure », les panneaux
+> « Médaillon : départ » et « Médaillon : récursion » sont devenus « Figure : … »), et **cercle** pour *couronne* (« Couronnes
+> fixes » → « Cercles fixes »). Les noms internes (clé `medaillon`, type de boîte) n'ont pas changé, pour que les liens et
+> les fichiers déjà faits s'ouvrent toujours. Le texte ci-dessous garde les mots de l'époque.
+
 Deux manques de Rosace par rapport à CFDG, les plus utiles pour les rosaces :
 
 1. les **chemins** (`path` : `MOVETO`, `LINETO`, `ARCTO`, `CURVETO`, `CLOSEPOLY`, puis `FILL` ou `STROKE`) : des formes libres et

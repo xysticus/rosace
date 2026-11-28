@@ -2,6 +2,12 @@
 
 Écrit le 2026-11-27, après la version 1.
 
+> **Vocabulaire (2026-11-28).** Rosace a commencé par des tableaux de médaillons ; il fait maintenant de tout. L'interface dit
+> désormais **figure** pour ce que cette page appelle *médaillon* (la boîte « Médaillon » est devenue « Figure », les panneaux
+> « Médaillon : départ » et « Médaillon : récursion » sont devenus « Figure : … »), et **cercle** pour *couronne* (« Couronnes
+> fixes » → « Cercles fixes »). Les noms internes (clé `medaillon`, type de boîte) n'ont pas changé, pour que les liens et
+> les fichiers déjà faits s'ouvrent toujours. Le texte ci-dessous garde les mots de l'époque.
+
 But : composer un tableau en reliant des **boîtes** (nœuds) par des **liens**, à la manière des *Geometry Nodes* de Blender,
 au lieu (ou en plus) des panneaux actuels. Chaque boîte fait une chose simple (une forme, une répétition en cercle, un tirage
 au hasard, une récursion…) ; le graphe entier décrit le médaillon et le tableau.

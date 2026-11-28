@@ -35,7 +35,7 @@ function groupeSommets(g, versions) {
   return g.b('groupe', { nom: 'sommets', graphe: propre(sg) });
 }
 
-// une œuvre « couronnes et récursion » de la version 1, en graphe
+// une œuvre « cercles et récursion » de la version 1, en graphe
 function oeuvreEnGraphe(m, groupe) {
   const g = graphe();
   const sommets = groupe(g);
@@ -129,14 +129,14 @@ function fleurSimple({ fige = false, index = false } = {}) {
   return propre(g);
 }
 
-test('fleur simple : douze pétales, un anneau, un cœur par médaillon', () => {
+test('fleur simple : douze pétales, un anneau, un cœur par figure', () => {
   const r = developpePourImage(compileGraphe(fleurSimple({ fige: null })), { graine: 1, largeur: 400, hauteur: 400 });
   assert.equal(r.nTours, 4 * 14);
   assert.ok(!r.coupe);
 });
 
 test('valeur par copie ou figée', () => {
-  // distance de chaque pétale au centre de son médaillon (grille au pas 2,4 : centres en 0 et 2,4)
+  // distance de chaque pétale au centre de sa figure (grille au pas 2,4 : centres en 0 et 2,4)
   const distances = G => {
     const r = developpePourImage(compileGraphe(G), { graine: 7, largeur: 400, hauteur: 400 });
     const d = new Set();
@@ -149,7 +149,7 @@ test('valeur par copie ou figée', () => {
     return d.size;
   };
   assert.ok(distances(fleurSimple({ fige: false })) > 40, 'par copie : chaque pétale tire sa distance');
-  assert.equal(distances(fleurSimple({ fige: true })), 4, 'figée : une distance par médaillon (4 médaillons)');
+  assert.equal(distances(fleurSimple({ fige: true })), 4, 'figée : une distance par figure (4 figures)');
 });
 
 test('index de copie : la taille varie d\'une copie à l\'autre', () => {
@@ -199,7 +199,7 @@ test('ouvrir en nœuds : chaque tableau de la version 1, converti en graphe, don
     const a = developpePourImage(compileTableau(g), { graine: graineDeTexte(m.graine), largeur: 400, hauteur: 400 });
     const b = developpePourImage(compile(m), { graine: graineDeTexte(m.graine), largeur: 400, hauteur: 400 });
     assert.equal(a.nTours, b.nTours, `${id} : nombre de tours`);
-    // 3182 : couronnes fixes en couleur absolue, échelle compensée (même image, arrondis différents) ; les autres : identiques
+    // 3182 : cercles fixes en couleur absolue, échelle compensée (même image, arrondis différents) ; les autres : identiques
     const tolerance = id === '3182' ? 1e-4 : 0;
     for (let i = 0; i < a.tours.length; i++) {
       if (Math.abs(a.tours[i] - b.tours[i]) > tolerance * Math.max(1, Math.abs(b.tours[i]))) {
@@ -232,7 +232,7 @@ test('grouper puis dégrouper : graphe valide, même dessin (au hasard près)', 
   const avant = nTours(G), nb = Object.keys(G.noeuds).length;
   const gid = grouperBoites(G, [tr], 'couronne');
   valide(G);
-  // la couronne entraîne le Transformer et la Tour qui n'alimentent qu'elle : 3 boîtes en une
+  // le cercle entraîne le Transformer et la Tour qui n'alimentent que lui : 3 boîtes en une
   assert.equal(Object.keys(G.noeuds).length, nb - 2);
   assert.equal(Object.keys(G.noeuds[gid].reglages.graphe.noeuds).length, 3);
   assert.equal(nTours(G), avant);
@@ -247,14 +247,14 @@ test('grouper : refus d\'une entrée extérieure, de deux sorties, d\'une récur
   const { EXEMPLES_NOEUDS } = await import('../web/exemples_noeuds.js');
   let G = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds.graphe);
   const type = t => Object.keys(G.noeuds).filter(k => G.noeuds[k].type === t);
-  assert.throws(() => grouperBoites(G, [type('cercle')[0]]), /reçoit un motif de l'extérieur/); // le groupe « sommets » alimente aussi d'autres couronnes
+  assert.throws(() => grouperBoites(G, [type('cercle')[0]]), /reçoit un motif de l'extérieur/); // le groupe « sommets » alimente aussi d'autres cercles
   assert.throws(() => grouperBoites(G, type('transformer').slice(0, 2)), /reçoit un motif|plusieurs boîtes/);
   assert.throws(() => grouperBoites(G, type('suite')), /séparée de sa Récursion/);
   G = structuredClone(EXEMPLES_NOEUDS.floconsNoeuds.graphe);
   const tout = Object.keys(G.noeuds).filter(k => !['medaillon', 'grille'].includes(G.noeuds[k].type));
   const gid = grouperBoites(G, tout, 'flocon');
   valide(G);
-  assert.equal(Object.keys(G.noeuds).length, 3); // le groupe, le médaillon, la grille
+  assert.equal(Object.keys(G.noeuds).length, 3); // le groupe, la figure, la grille
   assert.ok(developpePourImage(compileGraphe(G), { graine: 1, largeur: 300, hauteur: 300 }).nTours > 1000);
   void gid;
 });
@@ -414,7 +414,7 @@ test('Pavage : mailles × opérations, copies identiques (une seule tour dévelo
   assert.ok(Math.abs(cx) < 1e-6 && Math.abs(cy) < 1e-6, 'centré sur l\'origine');
 });
 
-test('Frise : en ligne, et en cadre avec ses coins ; décor sous les médaillons ; recadrage', () => {
+test('Frise : en ligne, et en cadre avec ses coins ; décor sous les figures ; recadrage', () => {
   const avec = (reglages, sortie = {}) => {
     const g = graphe();
     const motif = g.b('transformer', { s: 0.1 }, { motif: g.b('tour', { forme: 'TRIANGLE', raison: 0.5 }) });
@@ -424,9 +424,9 @@ test('Frise : en ligne, et en cadre avec ses coins ; décor sous les médaillons
     return compileGraphe(propre(g));
   };
   const ligne = developpePourImage(avec({ groupe: 'pm11', nombre: 5, pas: 0.3 }), { graine: 1, largeur: 300, hauteur: 300 });
-  assert.equal(deroule(ligne).length, 5 * 2 + 1, 'cinq cellules de deux, et le médaillon');
+  assert.equal(deroule(ligne).length, 5 * 2 + 1, 'cinq cellules de deux, et la figure');
   const cadre = developpePourImage(avec({ groupe: 'p111', trace: 'cadre', pas: 0.5, largeur: 4, hauteur: 2, coins: true }), { graine: 1, largeur: 300, hauteur: 300 });
-  assert.equal(deroule(cadre).length, 8 + 4 + 8 + 4 + 4 + 1, 'côtés 8, 4, 8, 4, quatre coins, le médaillon');
+  assert.equal(deroule(cadre).length, 8 + 4 + 8 + 4 + 4 + 1, 'côtés 8, 4, 8, 4, quatre coins, la figure');
   const gram = avec({ groupe: 'p111', nombre: 3 }, { recadrer: 2 });
   assert.equal(gram.recadre, 2);
   const r = developpePourImage(gram, { graine: 1, largeur: 400, hauteur: 200 });
@@ -442,7 +442,7 @@ test('tous les exemples et œuvres en graphe se compilent et se développent', a
   }
 });
 
-test('un Médaillon est un motif : répété en grille dans un autre motif ; un tableau reçoit aussi un motif sans Médaillon', async () => {
+test('une Figure est un motif : répétée en grille dans un autre motif ; un tableau reçoit aussi un motif sans Figure', async () => {
   const { EXEMPLES_NOEUDS, compileTableau } = await import('../web/exemples_noeuds.js');
   const m = structuredClone(EXEMPLES_NOEUDS.succulentesNoeuds), G = m.graphe;
   const idMed = Object.keys(G.noeuds).find(k => G.noeuds[k].type === 'medaillon');
@@ -452,7 +452,7 @@ test('un Médaillon est un motif : répété en grille dans un autre motif ; un 
   G.sortie = 'gr';
   const r = developpePourImage(compileTableau(m), { graine: 'a', largeur: 300, hauteur: 300 });
   assert.ok(r.nTours > 0);
-  // un motif sans Médaillon, directement dans la Grille
+  // un motif sans Figure, directement dans la Grille
   const H = { noeuds: { t: { type: 'tour', x: 0, y: 0, reglages: { ...BOITES.tour.reglages, forme: 'CIRCLE', b: 0.1 } },
     g: { type: 'grille', x: 0, y: 0, reglages: { ...BOITES.grille.reglages, lignes: 2, colonnes: 2 } } },
   liens: [{ de: 't', vers: 'g', entree: 'medaillon', rang: 0 }], sortie: 'g' };

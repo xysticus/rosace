@@ -1,7 +1,7 @@
 // « Ouvrir en nœuds » : un tableau décrit par les panneaux, traduit en graphe de boîtes équivalent (même image).
-//   couronnes et récursion : un groupe par motif, une Récursion dont le corps est un Au hasard des versions ;
+//   cercles et récursion : un groupe par motif, une Récursion dont le corps est un Au hasard des versions ;
 //   flocon à branches et rosace : les boîtes fournies Flocon et Rosace ;
-//   palette, couleur, rotation, échelle : la boîte Médaillon ; disposition : Grille ou Composition libre.
+//   palette, couleur, rotation, échelle : la boîte Figure ; disposition : Grille ou Composition libre.
 
 import { constructeur } from './exemples_noeuds.js';
 import { range } from './graphe.js';
@@ -28,7 +28,7 @@ export function enNoeuds(m) {
   };
 }
 
-// Couronnes et récursion : renvoie la boîte qui dessine le médaillon (la Récursion, ou un Empiler des couronnes fixes et d'elle).
+// Cercles et récursion : renvoie la boîte qui dessine la figure (la Récursion, ou un Empiler des cercles fixes et d'elle).
 function couronnes(c, m) {
   const M = m.medaillon;
   // un groupe par motif utilisé ; dedans, une Tour par tour utilisée, posée par des Transformer
@@ -54,7 +54,7 @@ function couronnes(c, m) {
   ] }));
   c.lie(corps.length > 1 ? c.b('hasard', { poids: M.versions.map(v => v.poids ?? 1) }, { motifs: corps }) : corps[0], rec, 'corps');
   if (!M.couronnesFixes?.length) return rec;
-  // couronnes fixes : leur propre couleur (absolue) ; la boîte Médaillon leur applique son échelle, on la compense
+  // cercles fixes : leur propre couleur (absolue) ; la boîte Figure leur applique son échelle, on la compense
   const fixes = M.couronnesFixes.map(f => {
     const s = typeof f.echelle === 'number' && typeof M.echelle === 'number' && M.echelle ? f.echelle / M.echelle : f.echelle;
     // le Transformer sous la répétition : chaque copie tire sa rotation (comme la version 1)

@@ -6,19 +6,21 @@ import { reglesPavage, cadreTuile } from './symetries.js';
 //
 // Cinq étages, du plus grand au plus petit :
 //
-//   tableau   : grille de lignes × colonnes médaillons, au pas `pas` ; marge autour ; couleur du fond (absolue).
-//   medaillon : rotation et couleur de départ (fixes ou au hasard), échelle ;
-//               couronnes fixes, dessinées sous le médaillon, chacune avec sa couleur ;
-//               versions, tirées au sort selon leur poids : chacune dessine une ou des couronnes, puis relance le médaillon
+//   tableau   : comment poser les figures (grille de lignes × colonnes au pas `pas`, composition libre, pavage) ; marge
+//               autour ; couleur du fond (absolue).
+//   medaillon : la figure (le nom de la clé date des débuts, quand Rosace ne faisait que des médaillons) : rotation et couleur
+//               de départ (fixes ou au hasard), échelle ;
+//               cercles fixes (`couronnesFixes`), dessinés sous la figure, chacun avec sa couleur ;
+//               versions, tirées au sort selon leur poids : chacune dessine un ou des cercles de motifs, puis relance la figure
 //               en plus petit (la « suite » : échelle, rotation, couche z, dérive de couleur). C'est la récursion.
-//   couronne  : un motif répété `copies` fois, en tournant de `pas` degrés à chaque copie.
+//   couronne  : un cercle de motifs : un motif répété `copies` fois, en tournant de `pas` degrés à chaque copie.
 //   motifs    : chacun a une ou des versions tirées au sort ; une version = des tours posées (x, y, rotation, échelle).
 //   tours     : une forme (triangle, disque, carré) redessinée en se réduisant (`raison`), un peu plus haut (z), avec une
 //               couleur qui dérive : c'est ce qui fait les dégradés.
 //
-// Un médaillon peut aussi être un flocon à branches (medaillon.type = 'branches', réglages dans medaillon.branches) : des bras
+// Une figure peut aussi être un flocon à branches (medaillon.type = 'branches', réglages dans medaillon.branches) : des bras
 // identiques autour d'un cœur, portant des ramifications en paires symétriques, sur `profondeur` niveaux ; chaque segment est
-// dessiné par une tour (le « trait »). Il garde le départ (rotation, échelle, couleur) ; récursion, couronnes et motifs ne
+// dessiné par une tour (le « trait »). Elle garde le départ (rotation, échelle, couleur) ; récursion, cercles et motifs ne
 // servent pas.
 //
 // Les valeurs marquées « valeur » acceptent un nombre, { choix: [...] } (un au hasard) ou { hasard: [min, max] }.
@@ -69,8 +71,8 @@ export function regleDeTour(t, nom, forme = t.forme) {
   ] }];
 }
 
-// Disposition : grille, ou composition libre (des médaillons de tailles diverses posés au hasard sans se chevaucher, les plus
-// grands d'abord ; les positions dépendent de la graine).
+// Disposition : grille, ou composition libre (des figures de tailles diverses posées au hasard sans se chevaucher, les plus
+// grandes d'abord ; les positions dépendent de la graine).
 function disposition(m, graine) {
   const T = m.tableau;
   if (T.disposition === 'pavage') return reglesPavage(T.pavage, 'medaillon');
@@ -105,7 +107,7 @@ export function placementsLibres(L, graine) {
   return poses;
 }
 
-// Le médaillon : une version par couleur de la palette (tirée au sort selon les poids), ou la couleur de départ.
+// La figure : une version par couleur de la palette (tirée au sort selon les poids), ou la couleur de départ.
 function versionsMedaillon(m) {
   const M = m.medaillon;
   const couleurs = M.palette?.length ? M.palette : [M.couleur];
@@ -220,7 +222,7 @@ function compileRosaces(m, regles, chemins) {
 }
 
 // Les règles des rosaces (noms préfixés par `pre`), et des reliefs qu'elles demandent ; renvoie la règle de la rosace principale.
-// Sert au médaillon de type rosace et à la boîte « Rosace » des graphes.
+// Sert à la figure de type rosace et à la boîte « Rosace » des graphes.
 export function reglesRosaces({ rosaces, tours, fond, principale, chemins = [] }, pre, regles) {
   const F = fond, besoins = new Set();
   const regleRosace = nom => `${pre}rosace:${nom}`;
@@ -459,7 +461,7 @@ export const branchesParDefaut = trait => ({
 });
 export const tourTrait = () => ({ forme: 'SQUARE', taille: 1, raison: 0.95, z: 1, h: 0, sat: -0.03, b: 0.05, a: 0 });
 
-// --- rosaces : les couches par défaut, et les deux exemples (médaillons de pierre ; anneaux de pétales) ------------------
+// --- rosaces : les couches par défaut, et les deux exemples (rosaces de pierre ; anneaux de pétales) ------------------
 
 export const tourRelief = () => ({ forme: 'CIRCLE', taille: 1, raison: 0.9, z: 1, h: 0, sat: -0.02, b: 0.05, a: 0 });
 const SANS = { h: 0, sat: 0, b: 0, a: 0 };
@@ -695,7 +697,7 @@ export const OEUVRES = {
 export const copie = m => structuredClone(m);
 
 
-// Passer d'un type de médaillon à l'autre : complète ce qui manque, sans rien effacer (on peut revenir en arrière).
+// Passer d'un type de figure à l'autre : complète ce qui manque, sans rien effacer (on peut revenir en arrière).
 export function changeType(m, type) {
   const M = m.medaillon;
   M.type = type;

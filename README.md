@@ -1,33 +1,34 @@
 # Rosace
 
-Des tableaux de médaillons à symétrie centrale, dessinés dans le navigateur (Firefox, téléphone), à la manière des œuvres que
-j'écrivais autrefois avec [Context Free](https://www.contextfreeart.org/) (CFDG).
+Des tableaux génératifs (formes, répétitions, symétries, récursions, hasard à graine), dessinés dans le navigateur (Firefox,
+téléphone), à la manière des œuvres que j'écrivais autrefois avec [Context Free](https://www.contextfreeart.org/) (CFDG). Rosace a
+commencé par des tableaux de médaillons ; on y fait maintenant de tout.
 
 Page : https://xysticus.github.io/rosace/ · guide : https://xysticus.github.io/rosace/guide.html
 
-<p align="center"><img src="exemples/imgs/full_3182.jpg" alt="Tableau froid 2 : seize médaillons colorés" width="420"></p>
+<p align="center"><img src="exemples/imgs/full_3182.jpg" alt="Tableau froid 2 : seize figures colorées" width="420"></p>
 
 ## Utilisation
 
-Choisir un tableau (une des cinq œuvres d'origine, ou un des siens), puis tout régler dans les panneaux :
+Choisir un tableau (une des six œuvres d'origine, un exemple, ou un des siens), puis tout régler dans les panneaux :
 
-- **Tableau** : lignes, colonnes, pas de la grille, marge, couleur du fond ;
-- **Médaillon : départ** : rotation, échelle et couleur que reçoit chaque médaillon ;
-- **Médaillon : récursion** : les versions, tirées au sort selon leur poids ; chacune dessine des couronnes puis relance le
-  médaillon en plus petit (échelle, rotation, couche, dérive de couleur) ;
-- **Couronnes fixes** : dessinées une fois sous le médaillon ;
-- **Motifs** : ce que répète une couronne : des tours posées (position, rotation, échelle), avec des versions au hasard ;
+- **Tableau** : comment poser les figures (grille, composition libre, pavage), marge, couleur du fond ;
+- **Figure : départ** : rotation, échelle et couleur que reçoit chaque figure ;
+- **Figure : récursion** : les versions, tirées au sort selon leur poids ; chacune dessine des cercles de motifs puis relance la
+  figure en plus petit (échelle, rotation, couche, dérive de couleur) ;
+- **Cercles fixes** : dessinés une fois sous la figure ;
+- **Motifs** : ce que répète un cercle : des tours posées (position, rotation, échelle), avec des versions au hasard ;
 - **Tours** : une forme (triangle, disque, carré) redessinée en se réduisant, en dégradé.
 
-Un médaillon peut aussi être un **flocon à branches** (exemple « Flocons à branches ») : des bras identiques autour d'un cœur,
+Une figure peut aussi être un **flocon à branches** (exemple « Flocons à branches ») : des bras identiques autour d'un cœur,
 des ramifications par paires symétriques, sur un ou plusieurs niveaux ; nombre, position, longueur et angle des ramifications
 peuvent être tirés au sort, et chaque segment est dessiné par une tour. Il reprend le flocon des vitres du tableau « hiver »
 d'un autre projet (polyèdres).
 
-**Graphe de boîtes** (en cours, voir [etude_noeuds.md](etude_noeuds.md)) : un médaillon peut aussi se composer en reliant des
+**Graphe de boîtes** (voir [etude_noeuds.md](etude_noeuds.md)) : un tableau peut aussi se composer en reliant des
 boîtes, à la manière des Geometry Nodes de Blender (exemples « Fleur (nœuds) » et « Flocons alignés (nœuds) ») ; sur
 ordinateur, le graphe s'édite à gauche de l'image ; sur téléphone, on règle seulement ses boîtes. « Ouvrir en nœuds » (menu
-Plus) traduit n'importe quel tableau en graphe, avec la même image.
+⋯) traduit n'importe quel tableau en graphe, avec la même image.
 
 **Chemins** (formes libres, comme les `path` de CFDG) : on colle l'attribut `d` d'un chemin SVG (dessiné dans Inkscape, par
 exemple), rempli ou tracé (épaisseur, jointures, extrémités), avec son relief ; dans le graphe (boîte Chemin) et dans les
@@ -40,17 +41,17 @@ processeur graphique : un pavage de millions de formes reste instantané. Une **
 peint, tissu, fond d'écran) : l'export PNG la donne, et la page la montre répétée. Exemples « Papier peint (p6m) » et « Pavage et frise
 (nœuds) ».
 
-Un médaillon peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
+Une figure peut enfin être une **rosace** (exemples « Rosaces de pierre » et « Rosaces de pétales ») : une pile de couches
 (disques, anneaux, pétales pleins ou évidés de cinq formes, perles, satellites qui sont eux-mêmes des rosaces, reliés par des
 rayons, rosace au centre, arcs traversants coupés au cerclage, anneaux de pétales tordus d'un anneau au suivant). Chaque couche
-a sa probabilité d'être dessinée, son relief et sa couleur. Une **palette** fait tirer à chaque médaillon une de ses couleurs, et
-la **composition libre** pose des médaillons de tailles diverses au hasard, sans qu'ils se chevauchent. C'est la version à plat
+a sa probabilité d'être dessinée, son relief et sa couleur. Une **palette** fait tirer à chaque figure une de ses couleurs, et
+la **composition libre** pose des figures de tailles diverses au hasard, sans qu'elles se chevauchent. C'est la version à plat
 des médaillons 3D d'un autre projet (pierre, verre et pétales). Une couche peut aussi être un **flocon à branches** : c'est ce que
 montre l'exemple « Médaillons de glace » (une pièce de glace en dégradé, son pourtour en relief, un à trois flocons superposés).
 
 Une valeur peut être fixe (`15`), choisie au hasard dans une liste (`15 ; 30`) ou dans un intervalle (`0 à 30`). Le hasard
 dépend de la **graine** : 🎲 en tire une autre. Le bouton **Lien** copie une adresse qui contient tout le tableau ;
-**Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **Plus** exporte une image PNG (2000 ou 4000 px, ou pour
+**Enregistrer** le garde dans « Mes tableaux » (dans ce navigateur) ; **⋯** exporte une image PNG (2000 ou 4000 px, ou pour
 impression A4 ou A3 à 300 dpi) ou le tableau en JSON, et importe un JSON. Le tableau peut être carré, en 16:9, 4:3, A4/A3,
 en portrait ou en paysage (réglage « format » du panneau Tableau). **Galerie** montre le tableau avec d'autres graines, en vignettes : un clic prend la
 graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
@@ -62,9 +63,10 @@ graine, ☆ la garde dans le tableau (elle suit le lien et l'enregistrement).
   la reconnaît et ne la déroule pas.
 - `web/calcul.js` fait ce calcul dans un *worker* : la page reste vivante (un petit anneau tourne pendant le calcul), et un nouveau réglage
   interrompt le calcul en cours.
-- `web/rendu_gl.js` dessine les tours en WebGL 2 instancié : c'est le processeur graphique qui déroule leurs étages (1 à 2,5 millions
-  de formes par tableau, en quelques dizaines de millisecondes sur ordinateur).
-- Le hasard est piloté par une **graine**, et il est positionnel : chaque médaillon, chaque branche a sa propre graine tirée de sa
+- `web/rendu_gl.js` dessine les tours en WebGL 2 instancié : c'est le processeur graphique qui déroule leurs étages (1 à 10 millions
+  de formes par tableau). Par défaut, il peint comme Context Free (mélange de chaque forme selon sa couverture du pixel, même
+  ordre de dessin), vérifié contre le logiciel lui-même : voir la section 9 de [etude_faisabilite.md](etude_faisabilite.md).
+- Le hasard est piloté par une **graine**, et il est positionnel : chaque figure, chaque branche a sa propre graine tirée de sa
   place dans l'arbre. La même graine donne la même image, quelle que soit la résolution.
 - `web/modele.js` : le modèle d'un tableau (ce que l'interface édite) et cinq des œuvres d'origine, traduites (la sixième, 3200,
   est un graphe de boîtes : `web/exemples_noeuds.js`).

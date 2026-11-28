@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rosace : guide</title>
-<meta name="description" content="Guide de Rosace : tableaux de médaillons à symétrie centrale, à la manière de Context Free.">
+<meta name="description" content="Guide de Rosace : tableaux génératifs à la manière de Context Free.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="rosace.css">
 <style>
@@ -40,8 +40,8 @@
 <header>
   <a class="retour" href="index.html">← retour à Rosace</a>
   <h1>Rosace : guide</h1>
-  <p>Des tableaux de médaillons à symétrie centrale, dessinés dans le navigateur (ordinateur et téléphone), à la manière des
-  œuvres écrites autrefois avec Context Free (CFDG). Tout se règle dans la page ; le hasard est piloté par une graine.</p>
+  <p>Des tableaux génératifs (formes, répétitions, symétries, récursions, hasard), dessinés dans le navigateur (ordinateur et
+  téléphone), à la manière des œuvres écrites autrefois avec Context Free (CFDG). Tout se règle dans la page ; le hasard est piloté par une graine.</p>
 </header>
 
 <nav class="sommaire" aria-label="Sommaire">
@@ -50,7 +50,7 @@
     <li><a href="#premiers-pas">Premiers pas</a></li>
     <li><a href="#valeurs">Écrire une valeur : fixe ou au hasard</a></li>
     <li><a href="#tableau">Le tableau : grille, composition libre, pavage, formats</a></li>
-    <li><a href="#medaillons">Les médaillons dans les panneaux</a></li>
+    <li><a href="#figures">Les figures dans les panneaux</a></li>
     <li><a href="#chemins">Formes libres : les chemins SVG</a></li>
     <li><a href="#graphe">Le graphe de boîtes (sur ordinateur)</a></li>
     <li><a href="#boites">Le catalogue des boîtes</a></li>
@@ -108,18 +108,18 @@
     et une valeur répétée a plus de chances)</td></tr>
   <tr><td><code>0 à 30</code></td><td>une valeur tirée au hasard entre 0 et 30 (<code>0..30</code> aussi)</td></tr>
 </table>
-<p>Une valeur au hasard est tirée à chaque fois qu'elle sert : chaque pétale, chaque médaillon peut avoir la sienne. Quand la
+<p>Une valeur au hasard est tirée à chaque fois qu'elle sert : chaque pétale, chaque figure peut avoir la sienne. Quand la
 valeur est au hasard, le curseur disparaît et la case s'élargit.</p>
 
 <!-- ======================================================================================================================= -->
 <h2 id="tableau">3. Le tableau : grille, composition libre, pavage, formats</h2>
-<p>Le panneau <strong>Tableau</strong> règle la disposition des médaillons et le fond.</p>
+<p>Le panneau <strong>Tableau</strong> règle la disposition des figures et le fond.</p>
 <ul>
   <li><strong>Grille</strong> : lignes, colonnes, pas.</li>
-  <li><strong>Composition libre</strong> : des médaillons de tailles diverses posés au hasard sans se chevaucher (nombre, tailles mini et maxi,
-    zone, écart, rayon d'un médaillon de taille 1).</li>
+  <li><strong>Composition libre</strong> : des figures de tailles diverses posées au hasard sans se chevaucher (nombre, tailles mini et maxi,
+    zone, écart, rayon d'une figure de taille 1).</li>
   <li><strong>Pavage (papier peint)</strong> : un des 17 groupes de papier peint (p1, p2, pm… p6m), la maille, le nombre de mailles ;
-    « médaillons identiques » pour une vraie symétrie. Cocher <strong>tuile périodique</strong> cadre la vue sur une tuile qui se raccorde sans couture
+    « figures identiques » pour une vraie symétrie. Cocher <strong>tuile périodique</strong> cadre la vue sur une tuile qui se raccorde sans couture
     (papier peint, tissu, fond d'écran) : l'export PNG la donne, et la page la montre répétée sous l'image. Un réseau oblique n'a pas de tuile
     rectangulaire (sauf à angle droit).</li>
   <li><strong>Format</strong> : carré, 16:9, 4:3, A4/A3, en portrait ou en paysage, ou un rapport libre.</li>
@@ -133,17 +133,17 @@ valeur est au hasard, le curseur disparaît et la case s'élargit.</p>
 </figure>
 
 <!-- ======================================================================================================================= -->
-<h2 id="medaillons">4. Les médaillons dans les panneaux</h2>
-<p>Dans le panneau <strong>Médaillon : départ</strong>, le <strong>type</strong> de médaillon, puis la rotation, l'échelle et la couleur de départ.
-Une <strong>palette</strong> (des couleurs avec un poids chacune) remplace la couleur : chaque médaillon en tire une.</p>
+<h2 id="figures">4. Les figures dans les panneaux</h2>
+<p>Dans le panneau <strong>Figure : départ</strong>, le <strong>type</strong> de figure, puis la rotation, l'échelle et la couleur de départ.
+Une <strong>palette</strong> (des couleurs avec un poids chacune) remplace la couleur : chaque figure en tire une.</p>
 
-<h3>Couronnes et récursion (CFDG)</h3>
-<p>C'est le modèle des œuvres d'origine. Un médaillon dessine une ou des <strong>couronnes</strong> (un motif répété en tournant), puis se relance
+<h3>Cercles et récursion (CFDG)</h3>
+<p>C'est le modèle des œuvres d'origine. Une figure dessine un ou des <strong>cercles</strong> (un motif répété en tournant), puis se relance
 en plus petit (la <strong>suite</strong> : échelle, rotation, couche, dérive de couleur), jusqu'à moins d'un pixel. Plusieurs <strong>versions</strong>
 sont tirées au sort selon leur poids (le pourcentage s'affiche).</p>
 <ul>
-  <li><strong>Couronnes fixes</strong> : dessinées une fois, sous le médaillon, avec leur propre couleur.</li>
-  <li><strong>Motifs</strong> : ce que répète une couronne ; des tours posées (position, rotation, échelle) ; plusieurs versions au hasard.
+  <li><strong>Cercles fixes</strong> : dessinés une fois, sous la figure, avec leur propre couleur.</li>
+  <li><strong>Motifs</strong> : ce que répète un cercle ; des tours posées (position, rotation, échelle) ; plusieurs versions au hasard.
     Le bouton « gabarit » pose une grande tour et trois petites aux sommets, comme dans les œuvres d'origine.</li>
   <li><strong>Tours</strong> : une forme (triangle, disque, carré…) redessinée en se réduisant (la <strong>raison</strong>), un peu plus haut,
     avec une couleur qui dérive : c'est ce qui donne les dégradés.</li>
@@ -176,7 +176,7 @@ Chaque segment est dessiné par une tour (le trait).</p>
   <tr><th>Couche</th><th>Ce qu'elle dessine</th></tr>
   <tr><td>disque, anneau</td><td>un disque, un anneau (rayon, largeur)</td></tr>
   <tr><td>trou</td><td>un disque de la couleur du fond (pour « percer » les couches dessous)</td></tr>
-  <tr><td>pétales</td><td>une couronne de pétales (cinq formes, ou un chemin SVG : pétales libres), pleins ou évidés, en moulinet, alternés</td></tr>
+  <tr><td>pétales</td><td>un cercle de pétales (cinq formes, ou un chemin SVG : pétales libres), pleins ou évidés, en moulinet, alternés</td></tr>
   <tr><td>perles</td><td>des perles en cercle</td></tr>
   <tr><td>satellites</td><td>d'autres rosaces autour, reliées par des rayons (une rosace peut se répéter elle-même en plus petit)</td></tr>
   <tr><td>rosace au centre</td><td>une autre rosace au centre</td></tr>
@@ -219,7 +219,7 @@ formes : un remplissage s'éclaire vers son centre, un trait vers sa ligne médi
   <img src="guide/graphe.jpg" alt="L'éditeur de graphe : des boîtes reliées à gauche, l'image et les réglages de la boîte choisie à droite" width="1200" height="760" loading="lazy">
   <figcaption>À gauche, le graphe ; à droite, l'image, l'aperçu de la boîte choisie et ses réglages.</figcaption>
 </figure>
-<p>Un médaillon peut aussi se composer en reliant des <strong>boîtes</strong>, à la manière des Geometry Nodes de Blender. Chaque boîte fait une
+<p>Un tableau peut aussi se composer en reliant des <strong>boîtes</strong>, à la manière des Geometry Nodes de Blender. Chaque boîte fait une
 chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Tableau en grille, Composition libre ou Pavage).</p>
 <p><a class="essayer" href="index.html#exemple=fleurNoeuds">Fleur (nœuds)</a>
   <a class="essayer" href="index.html#exemple=floconsNoeuds">Flocons alignés (nœuds)</a>
@@ -242,7 +242,7 @@ chose simple ; le graphe va de gauche à droite jusqu'à la sortie (Tableau en g
   <li>Les réglages numériques s'écrivent <strong>dans la boîte</strong> (<code>15</code>, <code>15 ; 30</code>, <code>0 à 30</code>) ; chacun a une prise
     pour y brancher une valeur (boîtes Nombre, Calcul, Index de copie). Seuls les réglages modifiés ou reliés sont montrés ; « … » déplie les autres.</li>
   <li>Choisir une boîte montre à droite son <strong>aperçu</strong> (ce qu'elle dessine, seule) et tous ses réglages.</li>
-  <li>Une valeur <strong>figée</strong> est tirée une fois (par exemple le nombre de pétales d'un médaillon) ; sinon elle est tirée pour chaque copie.</li>
+  <li>Une valeur <strong>figée</strong> est tirée une fois (par exemple le nombre de pétales d'une figure) ; sinon elle est tirée pour chaque copie.</li>
 </ul>
 
 <h3>Éditer</h3>
@@ -326,7 +326,7 @@ de voir comment il est construit, puis de le transformer.</p>
   <tr><td rowspan="3">Valeurs</td><td>Nombre</td><td>une valeur (fixe ou au hasard ; figée ou par copie)</td></tr>
   <tr><td>Calcul</td><td>plus, moins, fois, div, min, max, mod, arrondi, sin, cos</td></tr>
   <tr><td>Index de copie</td><td>le rang de la copie dans une répétition (pour varier ou alterner)</td></tr>
-  <tr><td rowspan="4">Sorties</td><td>Médaillon</td><td>rotation, échelle, couleur de départ ou palette. C'est un motif comme un autre : on peut le répéter (en grille, en cercle…) avant le tableau. Sans Médaillon, la couleur part du noir.</td></tr>
+  <tr><td rowspan="4">Sorties</td><td>Figure</td><td>rotation, échelle, couleur de départ ou palette. C'est un motif comme un autre : on peut la répéter (en grille, en cercle…) avant le tableau. Sans Figure, la couleur part du noir.</td></tr>
   <tr><td>Tableau en grille</td><td>lignes, colonnes, pas, fond, format, recadrer ; entrée « décor » (fond, cadre)</td></tr>
   <tr><td>Composition libre</td><td>tailles diverses sans chevauchement ; entrée « décor »</td></tr>
   <tr><td>Pavage (tableau)</td><td>tout le tableau en papier peint, tuile périodique possible</td></tr>

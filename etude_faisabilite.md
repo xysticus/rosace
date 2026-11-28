@@ -4,6 +4,12 @@
 œuvre (section 1), la comparaison avec Context Free lui-même et le rendu « comme Context Free » (section 9), l'organisation
 réelle des fichiers (section 7).
 
+> **Vocabulaire (2026-11-28).** Rosace a commencé par des tableaux de médaillons ; il fait maintenant de tout. L'interface dit
+> désormais **figure** pour ce que cette page appelle *médaillon* (la boîte « Médaillon » est devenue « Figure », les panneaux
+> « Médaillon : départ » et « Médaillon : récursion » sont devenus « Figure : … »), et **cercle** pour *couronne* (« Couronnes
+> fixes » → « Cercles fixes »). Les noms internes (clé `medaillon`, type de boîte) n'ont pas changé, pour que les liens et
+> les fichiers déjà faits s'ouvrent toujours. Le texte ci-dessous garde les mots de l'époque.
+
 But : un framework JavaScript, sans installation, qui tourne dans Firefox (ordinateur) et sur téléphone, pour
 recréer des **tableaux de médaillons à symétrie centrale** à la manière des designs faits autrefois avec Context
 Free (CFDG). La syntaxe CFDG n'est pas conservée : tout se choisit dans l'interface (motifs de base, combinaisons

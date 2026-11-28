@@ -58,7 +58,7 @@ verifie('dupliquer', m.medaillon.versions.length === 10 && m.medaillon.versions[
 verifie('suppression d\'un motif utilisé bloquée', racine.querySelector('.panneau:nth-child(5) .entete button').disabled);
 const nomMotif = racine.querySelector('input.nom');
 nomMotif.value = 'etoile'; nomMotif.dispatchEvent(new Event('change'));
-verifie('renommer un motif met à jour les couronnes',
+verifie('renommer un motif met à jour les cercles',
   'etoile' in m.motifs && !('sommets' in m.motifs) && m.medaillon.versions.every(v => v.couronnes.every(c => c.motif === 'etoile')));
 const nomTour = [...racine.querySelectorAll('input.nom')].find(e => e.value === 'petite');
 nomTour.value = 'pointe'; nomTour.dispatchEvent(new Event('change'));
@@ -72,12 +72,12 @@ supprTour2.click();
 verifie('supprimer une tour', !('tour2' in m.tours));
 bouton('+ motif')[0].click();
 verifie('+ motif (avec gabarit)', m.motifs.motif2?.[0].placements.length === 4);
-bouton('+ couronne fixe')[0].click();
-verifie('+ couronne fixe', m.medaillon.couronnesFixes.length === 1);
+bouton('+ cercle fixe')[0].click();
+verifie('+ cercle fixe', m.medaillon.couronnesFixes.length === 1);
 bouton('+ version du motif')[0].click();
 verifie('+ version du motif', m.motifs.etoile.length === 2);
 
-// type de médaillon : flocon à branches, puis retour
+// type de figure : flocon à branches, puis retour
 const choixType = champ('type').querySelector('select');
 choixType.value = 'branches'; choixType.dispatchEvent(new Event('change'));
 verifie('passer en flocon à branches', m.medaillon.type === 'branches' && champ('niveaux') && !champ('poids'));
@@ -93,7 +93,7 @@ try { rb = developpePourImage(compile(m), { graine: 1, largeur: 400, hauteur: 40
 verifie('le flocon édité se développe', rb && rb.nTours > 0 && !rb.coupe);
 const choixType2 = champ('type').querySelector('select');
 choixType2.value = 'couronnes'; choixType2.dispatchEvent(new Event('change'));
-verifie('revenir aux couronnes (réglages gardés)', m.medaillon.type === 'couronnes' && m.medaillon.versions.length === 10 && champ('poids'));
+verifie('revenir aux cercles et à la récursion (réglages gardés)', m.medaillon.type === 'couronnes' && m.medaillon.versions.length === 10 && champ('poids'));
 
 // rosaces
 const choixType3 = champ('type').querySelector('select');
@@ -122,7 +122,7 @@ bouton('+ couleur')[0].click(); bouton('+ couleur')[0].click();
 verifie('palette : deux couleurs', m.medaillon.palette.length === 2);
 const choixDisp = champ('disposition').querySelector('select');
 choixDisp.value = 'libre'; choixDisp.dispatchEvent(new Event('change'));
-verifie('composition libre', m.tableau.disposition === 'libre' && champ('médaillons'));
+verifie('composition libre', m.tableau.disposition === 'libre' && champ('figures'));
 const choixFormat = champ('format').querySelector('select');
 choixFormat.value = '0.5625'; choixFormat.dispatchEvent(new Event('change'));
 verifie('format 16:9 (la zone libre suit)', m.tableau.format === 0.5625 && Math.abs(m.tableau.libre.hauteur - m.tableau.libre.largeur * 0.5625) < 0.01);
@@ -256,13 +256,13 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   let rg;
   try { rg = developpePourImage(compileTableau(mod), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
   verifie('graphe : le graphe édité se développe', rg && rg.nTours > 0);
-  // erreur : le médaillon n'a plus de motif
+  // erreur : la figure n'a plus de motif
   const idMed = Object.keys(mod.graphe.noeuds).find(k => mod.graphe.noeuds[k].type === 'medaillon');
   mod.graphe.liens = mod.graphe.liens.filter(l => l.vers !== idMed);
   try { compileTableau(mod); } catch (e) { if (e instanceof ErreurGraphe) en.erreur(e); }
   en.dessine();
   verifie('graphe : la boîte fautive est signalée', zone.querySelector(`.noeud[data-noeud="${idMed}"]`).classList.contains('fautif'));
-  // changer de sortie : relier le médaillon à une nouvelle Grille en fait la sortie ; l'ancienne se supprime
+  // changer de sortie : relier la figure à une nouvelle Grille en fait la sortie ; l'ancienne se supprime
   {
     const ms = structuredClone(EXEMPLES_NOEUDS.succulentesNoeuds), GS = ms.graphe;
     en.affiche(ms);
@@ -370,7 +370,7 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   en.selectionne(md.graphe.sortie); en.copie();
   verifie('graphe : la boîte de sortie ne se copie pas', /rien à copier/.test(zone.querySelector('.erreur-noeuds').textContent));
 
-  // nouvelles boîtes, palette du Médaillon
+  // nouvelles boîtes, palette de la Figure
   const mn = structuredClone(EXEMPLES_NOEUDS.fleurNoeuds), Gn = mn.graphe;
   en.affiche(mn);
   en.ajoute('sommets'); const idSom = en.selection;
@@ -380,7 +380,7 @@ choixType4.value = 'couronnes'; choixType4.dispatchEvent(new Event('change'));
   en.selectionne(idMedN);
   [...panneau.querySelectorAll('button')].find(b => b.textContent === '+ couleur').click();
   [...panneau.querySelectorAll('button')].find(b => b.textContent === '+ couleur').click();
-  verifie('graphe : palette du Médaillon', Gn.noeuds[idMedN].reglages.palette.length === 2);
+  verifie('graphe : palette de la Figure', Gn.noeuds[idMedN].reglages.palette.length === 2);
   en.supprime(idSom); en.supprime(idGri);
   let rpal; try { rpal = developpePourImage(compileTableau(mn), { graine: 1, largeur: 300, hauteur: 300 }); } catch (e) { lignes.push(String(e)); }
   verifie('graphe : la palette se développe', rpal && rpal.nTours > 50);
