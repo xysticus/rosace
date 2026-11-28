@@ -2,7 +2,8 @@
 
 Écrit le 2026-11-27, complété le même jour avec les 5 fichiers `.cfdg` et leurs images. Mis à jour le 2026-11-28 : une sixième
 œuvre (section 1), la comparaison avec Context Free lui-même et le rendu « comme Context Free » (section 9), l'organisation
-réelle des fichiers (section 7).
+réelle des fichiers (section 7), puis la grammaire hors contexte face au « bout » d'une récursion, avec l'exemple de l'arbre
+(section 9 bis).
 
 > **Vocabulaire (2026-11-28).** Rosace a commencé par des tableaux de médaillons ; il fait maintenant de tout. L'interface dit
 > désormais **figure** pour ce que cette page appelle *médaillon* (la boîte « Médaillon » est devenue « Figure », les panneaux
@@ -334,11 +335,37 @@ pour 3200 en 2 000 px). Le calcul se fait dans un Web Worker. Pour 3200 à 900 p
 processeur graphique 0,08 s. La parallélisation (plusieurs Workers, une branche de l'arbre chacun) est possible grâce au
 hasard positionnel, mais sans besoin pour l'instant.
 
+### 9 bis. Hors contexte : savoir qu'on est au bout (2026-11-28)
+
+Rosace est devenu généraliste (l'interface dit maintenant « figure » et « cercle ») ; un **arbre** l'éprouve : une branche, et à
+son bout deux ou trois branches plus petites, angles et échelles au hasard, la couleur passant du brun au vert d'un niveau à
+l'autre. Quatre boîtes suffisent. Deux enseignements :
+
+- **Le coût caché des formes fines.** Le moteur arrête une branche quand *son repère* fait moins de 0,3 pixel. Une branche
+  étroite (largeur 0,12 de la longueur) disparaît trois niveaux avant l'arrêt : douze fois plus de règles pour rien (2 à 3 s au
+  lieu de 0,4). Remède : dessiner dans un repère agrandi, que la Figure réduit, pour que forme et repère aient la même taille.
+- **Le bout d'un rameau.** Pour y poser des feuilles, il faudrait savoir qu'on est au bout. Or une grammaire hors contexte ne
+  le sait pas : une règle ignore sa profondeur, et l'arrêt dépend de la résolution, qu'elle ne peut pas lire. Deux réponses,
+  publiées en deux exemples à comparer :
+  - *la fin au hasard* (CFDG 2, strictement hors contexte) : la règle a deux versions, « continuer » (92 %) et « finir » (8 %,
+    des feuilles et plus rien). Les feuilles viennent à toutes les hauteurs, parfois grandes sur une grosse branche ;
+  - *un compteur*, le paramètre `natural n` de CFDG 3 : transmis de branche en branche, diminué de 1, les feuilles quand il
+    atteint 0. Vérifié avec `cfdg` 3.5.1 : `branche(n - 1)` sur un `natural` exige `CF::Impure = 1` (le résultat pourrait être
+    négatif) ; `branche(n _ 1)`, la soustraction « propre » qui s'arrête à 0, est acceptée en mode pur. Rosace fait la même
+    chose : réglage « compteur » de la Récursion, chaque Suite le transmet par max(0, n − 1), boîte **Au bout** (« continuer »
+    tant que n > 0, « fin » sinon), boîte **Compteur** (sa valeur). Les feuilles sont toutes au bout, à la même profondeur.
+
+  Un piège de réglage, au passage : avec 9 à 11 niveaux, le dernier rameau ne mesure plus que 1 à 4 % du tronc, et des feuilles
+  proportionnelles à leur branche tombent à un ou deux pixels. À 6 ou 7 niveaux, avec des feuilles 1,5 fois plus longues que le
+  rameau, elles se voient.
+
 ## 10. Conclusion
 
 **Faisable, et fait.** Les cinq œuvres utilisent un sous-ensemble réduit et homogène de CFDG (trois primitives, des tours en
 dégradé, des couronnes, une récursion à versions pondérées, une grille). Il se traduit directement en JavaScript,
-et il fournit tout naturellement le vocabulaire de l'interface. La sixième (3200) montre que le moteur n'y est pas enfermé.
+et il fournit tout naturellement le vocabulaire de l'interface. La sixième (3200) et l'arbre montrent que le moteur n'y est pas
+enfermé : Rosace est devenu un outil généraliste, qui garde la sémantique de CFDG (y compris, avec le compteur, les paramètres
+naturels de CFDG 3 en mode pur).
 
 Le risque de **performance** est levé : le rendu par tours instanciées en WebGL 2 tient 1 à 10 millions de formes, sur
 ordinateur comme sur téléphone. La fidélité aux images d'origine, d'abord celle du style (mêmes règles, mêmes couleurs, même
@@ -355,4 +382,6 @@ Restent ouvertes :
 
 - le rendu comme Context Free reste un peu plus clair que `cfdg` (les taches de 2 × 2 pixels étalent les plus petites formes) ;
 - les chemins SVG gardent le rendu ordinaire dans ce mode (pas de distance au bord pour une forme libre) ;
-- un rendu progressif ou parallèle, si un jour un tableau paraît trop lent.
+- un rendu progressif ou parallèle, si un jour un tableau paraît trop lent ;
+- les paramètres de CFDG 3 au-delà du compteur (des nombres quelconques transmis et calculés d'un appel à l'autre), qui en
+  Context Free demandent le mode impur.
