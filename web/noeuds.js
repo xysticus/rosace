@@ -830,7 +830,7 @@ export class EditeurNoeuds {
         const cote = Math.round(Math.min(toile.clientWidth || 300, 400) * Math.min(devicePixelRatio || 1, 2));
         this.horsEcran.width = this.horsEcran.height = toile.width = toile.height = cote;
         const gram = compileGraphe(this.grapheApercu(this.selection), this.modele.graine ?? '');
-        const cf = !!this.modele.renduCF;
+        const cf = !this.modele.renduOrdinaire;
         const r = developpePourImage(gram, { graine: graineDeTexte(this.modele.graine ?? ''), largeur: cote, hauteur: cote, maxPrims: 3e6, toutDerouler: cf });
         this.renduApercu.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: cf });
         toile.getContext('2d').drawImage(this.horsEcran, 0, 0);

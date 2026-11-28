@@ -99,7 +99,7 @@ function charge(m, src, graine) {
   if (image) $('original').src = `originaux/${image}`;
   if (!image) $('voirOriginal').checked = false;
   $('original').classList.toggle('cache', !$('voirOriginal').checked);
-  $('renduCF').checked = !!modele.renduCF;
+  $('renduCF').checked = !modele.renduOrdinaire;
   document.body.classList.toggle('mode-noeuds', !!modele.graphe);
   $('enNoeuds').classList.toggle('cache', !!modele.graphe);
   $('voirGraphe').classList.toggle('cache', !modele.graphe);
@@ -165,7 +165,7 @@ async function dessineTableau() {
     $('mesures').textContent = `Erreur : ${e.message}`;
     return;
   }
-  const cf = !!modele.renduCF;
+  const cf = !modele.renduOrdinaire;
   let r;
   enCalcul.montre();
   try {
@@ -371,8 +371,8 @@ async function exportePNG(grand, nom = '') {
     const gram = compileTableau(modele);
     enCalcul.montre();
     const r = await calculExport.calcule(gram, { graine: graineDeTexte(modele.graine ?? ''), largeur: L, hauteur: H, maxPrims: 40e6,
-      toutDerouler: !!modele.renduCF });
-    renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: !!modele.renduCF });
+      toutDerouler: !modele.renduOrdinaire });
+    renduExport.dessine(r, hsbVersRgb(couleurDeFond(gram.fond)), { commeCF: !modele.renduOrdinaire });
     enCalcul.cache();
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     if (!blob) throw new Error('image trop grande pour ce navigateur');
@@ -429,9 +429,9 @@ $('resolution').value = lisStockage(CLE_RESOLUTION, 'dpr');
 $('resolution').addEventListener('change', () => { ecrisStockage(CLE_RESOLUTION, $('resolution').value); planifie(); });
 
 $('voirOriginal').addEventListener('change', () => $('original').classList.toggle('cache', !$('voirOriginal').checked));
-// rendu comme Context Free : un réglage du tableau (gardé dans les liens et les fichiers), coché pour les œuvres d'origine
+// rendu comme Context Free : coché par défaut ; décoché, le tableau le garde (renduOrdinaire, dans les liens et les fichiers)
 $('renduCF').addEventListener('change', () => {
-  if ($('renduCF').checked) modele.renduCF = true; else delete modele.renduCF;
+  if ($('renduCF').checked) delete modele.renduOrdinaire; else modele.renduOrdinaire = true;
   galerie.invalide(); majListe(); planifie(true);
   if (modele.graphe) editeurNoeuds.majApercu?.(true);
 });

@@ -619,7 +619,7 @@ const FLOCON = {
 
 export const OEUVRES = {
   1550: {
-    nom: 'Tableau froid', fichier: 'TableauFroid.cfdg', image: 'full_1550.jpg', graine: '1550', renduCF: true,
+    nom: 'Tableau froid', fichier: 'TableauFroid.cfdg', image: 'full_1550.jpg', graine: '1550',
     tableau: { lignes: 8, colonnes: 8, pas: 1.2, marge: 1.2, fond: FOND_FROID },
     medaillon: { ...departFroid, versions: [
       version('sommets', 4, 0.5, 15, 50), version('sommets', 2, 0.5, 15, 50),
@@ -631,14 +631,14 @@ export const OEUVRES = {
     tours: { grande: nouvelleTour('TRIANGLE', 0.99, 0.0099), petite: nouvelleTour('TRIANGLE', 0.98, 0.0098) },
   },
   3174: {
-    nom: 'Flocons alignés', fichier: 'FloconsAlignes5.cfdg', image: 'full_3174.jpg', graine: '3174', renduCF: true,
+    nom: 'Flocons alignés', fichier: 'FloconsAlignes5.cfdg', image: 'full_3174.jpg', graine: '3174',
     tableau: { lignes: 4, colonnes: 4, pas: 1.2, marge: 0.53, fond: FOND_FROID },
     medaillon: { ...departFroid, versions: versionsAlignes },
     motifs: { sommets: [{ poids: 1, placements: placementsSommets('grande', 'petite') }] },
     tours: { grande: nouvelleTour('TRIANGLE', 0.99, 0.0299), petite: nouvelleTour('TRIANGLE', 0.98, 0.0898) },
   },
   3175: {
-    nom: 'Flocons alignés, fond blanc', fichier: 'FloconsAlignes5(1).cfdg', image: 'full_3175.jpg', graine: '3175', renduCF: true,
+    nom: 'Flocons alignés, fond blanc', fichier: 'FloconsAlignes5(1).cfdg', image: 'full_3175.jpg', graine: '3175',
     tableau: { lignes: 6, colonnes: 6, pas: 1.2, marge: 0.5, fond: { h: 0, sat: 0, b: 1 } },
     medaillon: { ...departFroid, versions: versionsAlignes },
     motifs: { sommets: [
@@ -651,7 +651,7 @@ export const OEUVRES = {
     },
   },
   3182: {
-    nom: 'Tableau froid 2', fichier: 'TableauFroid2.cfdg', image: 'full_3182.jpg', graine: '3182', renduCF: true,
+    nom: 'Tableau froid 2', fichier: 'TableauFroid2.cfdg', image: 'full_3182.jpg', graine: '3182',
     tableau: { lignes: 4, colonnes: 4, pas: 1, marge: 0.49, fond: NOIR },
     medaillon: {
       rotation: { hasard: [0, 30] }, echelle: 0.81, couleur: { h: { hasard: [0, 360] }, sat: 1, b: 1, a: 1 },
@@ -668,7 +668,7 @@ export const OEUVRES = {
     tours: { grande: nouvelleTour('TRIANGLE', 0.99, -0.019), petite: nouvelleTour('TRIANGLE', 0.98, -0.018) },
   },
   3189: {
-    nom: 'Fleurs des champs', fichier: 'FleursDesChamps2.cfdg', image: 'full_3189.jpg', graine: '3189', renduCF: true,
+    nom: 'Fleurs des champs', fichier: 'FleursDesChamps2.cfdg', image: 'full_3189.jpg', graine: '3189',
     tableau: { lignes: 3, colonnes: 3, pas: 1, marge: 0.03, fond: NOIR },
     medaillon: {
       rotation: { hasard: [0, 30] }, echelle: 1, couleur: { h: { hasard: [0, 180] }, sat: 0.6, b: 1, a: 0 },

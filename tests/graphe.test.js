@@ -459,11 +459,12 @@ test('un Médaillon est un motif : répété en grille dans un autre motif ; un 
   assert.ok(developpePourImage(compileGraphe(H), { graine: 'a', largeur: 100, hauteur: 100 }).nTours > 0);
 });
 
-test('rendu comme Context Free : coché pour les œuvres d\'origine, gardé par « Ouvrir en nœuds »', async () => {
-  const { OEUVRES_NOEUDS } = await import('../web/exemples_noeuds.js');
+test('rendu comme Context Free : par défaut partout ; décoché, « Ouvrir en nœuds » le garde', async () => {
+  const { OEUVRES_NOEUDS, EXEMPLES_NOEUDS } = await import('../web/exemples_noeuds.js');
   const { enNoeuds } = await import('../web/conversion.js');
-  for (const m of [...Object.values(OEUVRES), ...Object.values(OEUVRES_NOEUDS)]) assert.equal(m.renduCF, true, m.nom);
-  for (const m of Object.values(EXEMPLES)) assert.ok(!m.renduCF, m.nom);
-  assert.equal(enNoeuds(OEUVRES['3174']).renduCF, true);
-  assert.ok(!('renduCF' in enNoeuds(EXEMPLES.flocon)));
+  for (const m of [...Object.values(OEUVRES), ...Object.values(OEUVRES_NOEUDS), ...Object.values(EXEMPLES), ...Object.values(EXEMPLES_NOEUDS)]) {
+    assert.ok(!m.renduOrdinaire && !('renduCF' in m), m.nom);
+  }
+  assert.equal(enNoeuds({ ...OEUVRES['3174'], renduOrdinaire: true }).renduOrdinaire, true);
+  assert.ok(!('renduOrdinaire' in enNoeuds(OEUVRES['3174'])));
 });
