@@ -214,13 +214,13 @@ function arbre(fin = 'hasard') {
   const L = 2.8;
   const ecorce = c.b('tour', { forme: 'SQUARE', raison: 0.9, z: 0.001, b: 0.05 }, {}, [40, 60]);
   const branche = c.b('transformer', { y: L / 2, s: 0.12 * L, sy: 1.04 * L }, { motif: ecorce }, [280, 60]);
-  const rec = c.b('recursion', fin === 'compteur' ? { compteur: { choix: [9, 10, 11] } } : {}, {}, [1000, 300]);
+  const rec = c.b('recursion', fin === 'compteur' ? { compteur: { choix: [6, 7] } } : {}, {}, [1000, 300]);
   const suite = c.b('suite', { recursion: rec }, {}, [40, 360]);
   // à chaque niveau : plus vert, plus clair, plus saturé, avec un peu de hasard dans la teinte
   const derive = { z: 1, h: { hasard: [3, 11] }, sat: 0.035, b: 0.065 };
   const gauche = c.b('transformer', { y: 0.98 * L, r: { hasard: [8, 30] }, s: { hasard: [0.6, 0.78] }, ...derive }, { motif: suite }, [280, 260]);
   const droite = c.b('transformer', { y: 0.98 * L, r: { hasard: [-30, -8] }, s: { hasard: [0.6, 0.76] }, ...derive }, { motif: suite }, [280, 420]);
-  const milieu = c.b('presence', { probabilite: 0.25 }, {
+  const milieu = c.b('presence', { probabilite: fin === 'compteur' ? 0.45 : 0.25 }, {
     motif: c.b('transformer', { y: 0.98 * L, r: { hasard: [-6, 6] }, s: { hasard: [0.5, 0.64] }, ...derive }, { motif: suite }, [280, 580]),
   }, [520, 580]);
   const continuer = c.b('empiler', {}, { motifs: [branche, gauche, droite, milieu] }, [760, 300]);
@@ -228,10 +228,14 @@ function arbre(fin = 'hasard') {
   // (« continuer », la branche et ses filles ; plus rarement « finir », trois feuilles en éventail et plus rien). Avec un
   // compteur, la boîte « Au bout » choisit « finir » quand il atteint 0.
   const limbe = c.b('tour', { forme: 'PETALE', raison: 0.9, z: 0.001, b: 0.05 }, {}, [40, 760]);
-  const feuilles = [-38, 0, 38].map((a, i) => { // une feuille de longueur 0,6 L, posée par sa base au bout du rameau
-    const l = (fin === 'compteur' ? 0.9 : 0.6) * L, rad = (a * Math.PI) / 180;
-    return c.b('transformer', { x: (-Math.sin(rad) * l) / 2, y: (Math.cos(rad) * l) / 2, r: 90 + a + (i - 1) * 4, s: l, sy: (fin === 'compteur' ? 0.38 : 0.26) * L,
-      z: 2, h: { hasard: [8, 32] }, sat: 0.25, b: 0.12 }, { motif: limbe }, [280, 700 + i * 120]);
+  // Au hasard, trois petites feuilles (0,6 L) : une fin précoce les met sur une grosse branche. Avec le compteur, le bout est
+  // toujours au même niveau (6 ou 7 réductions, le rameau y mesure 7 à 11 % du tronc) : un bouquet de cinq grandes feuilles
+  // (1,5 L), pour qu'elles se voient.
+  const angles = fin === 'compteur' ? [-64, -32, 0, 32, 64] : [-38, 0, 38];
+  const feuilles = angles.map((a, i) => { // une feuille posée par sa base au bout du rameau
+    const l = (fin === 'compteur' ? 1.5 : 0.6) * L, rad = (a * Math.PI) / 180;
+    return c.b('transformer', { x: (-Math.sin(rad) * l) / 2, y: (Math.cos(rad) * l) / 2, r: 90 + a,
+      s: l, sy: (fin === 'compteur' ? 0.46 : 0.26) * L, z: 2, h: { hasard: [8, 32] }, sat: 0.25, b: 0.12 }, { motif: limbe }, [280, 700 + i * 120]);
   });
   const finir = c.b('empiler', {}, { motifs: feuilles }, [520, 800]);
   if (fin === 'compteur') c.lie(c.b('auBout', { recursion: rec }, { continuer, fin: finir }, [760, 560]), rec, 'corps');
